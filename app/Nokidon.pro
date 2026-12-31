@@ -1,6 +1,6 @@
 TEMPLATE = app
 TARGET = Nokidon
-VERSION = 0.11.3
+VERSION = 1.0.0
 QT += core gui network declarative
 HEADERS += src/tlshaku.h src/apu.h src/kuuntelija.h src/kuvahaku.h src/kuvavalitsin.h
 SOURCES += src/main.cpp src/tlshaku.cpp src/apu.cpp src/kuuntelija.cpp src/kuvahaku.cpp src/kuvavalitsin.cpp

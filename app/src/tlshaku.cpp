@@ -145,7 +145,7 @@ static QByteArray siisti(const QString &t)
 static QByteArray otsakkeet(const char *metodi, const QString &palvelin, const QString &polku)
 {
     return QByteArray(metodi) + ' ' + siisti(polku) + " HTTP/1.1\r\nHost: " + siisti(palvelin)
-         + "\r\nUser-Agent: Nokidon/0.11\r\nAccept: application/json\r\nConnection: keep-alive\r\n";
+         + "\r\nUser-Agent: Nokidon/1.0\r\nAccept: application/json\r\nConnection: keep-alive\r\n";
 }
 
 void TlsHaku::hae(const QString &tunnus, const QString &palvelin, const QString &polku, const QString &avain)

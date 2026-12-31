@@ -13,7 +13,7 @@ OSOITE = "urn:ietf:wg:oauth:2.0:oob"
 
 def laheta(palvelin, polku, **tiedot):
     p = urllib.request.Request(f"https://{palvelin}{polku}", urllib.parse.urlencode(tiedot).encode(),
-                               {"User-Agent": "Nokidon/0.11"})
+                               {"User-Agent": "Nokidon/1.0"})
     with urllib.request.urlopen(p, timeout=30) as v:
         return json.load(v)
 

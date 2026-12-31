@@ -11,4 +11,5 @@ trap 'docker rm -f "$id" >/dev/null' EXIT
 rc=0; docker start -a "$id" || rc=$?
 for f in qmake-sbs.log sispack.log; do docker cp -q "$id:/tmp/$f" "$o/" 2>/dev/null || true; done
 docker cp -q "$id:/tmp/tulos/." "$o/" 2>/dev/null || true
+for f in "$o"/*.log; do python3 -I siivoa_loki.py "$f"; done
 ls -l "$o"; exit "$rc"

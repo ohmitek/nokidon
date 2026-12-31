@@ -1,0 +1,64 @@
+#ifndef TLSHAKU_H
+#define TLSHAKU_H
+#include <QByteArray>
+#include <QObject>
+#include <QString>
+#include <QTcpSocket>
+#include <QTime>
+#include <QTimer>
+#include "mbedtls/ctr_drbg.h"
+#include "mbedtls/entropy.h"
+#include "mbedtls/ssl.h"
+#include "mbedtls/x509_crt.h"
+#ifdef Q_OS_SYMBIAN
+#include <QNetworkSession>
+#endif
+
+// HTTPS GET mbedTLS:lla, yksi haku kerrallaan. Varmenne tarkistetaan aina.
+class TlsHaku : public QObject
+{
+    Q_OBJECT
+public:
+    explicit TlsHaku(QObject *parent = 0);
+    ~TlsHaku();
+    Q_INVOKABLE QString ymparisto() const;
+    Q_INVOKABLE void hae(const QString &tunnus, const QString &palvelin, const QString &polku);
+signals:
+    // varmenneVirhe on tyhja, jos vika ei ollut varmenteessa.
+    void valmis(const QString &tunnus, int http, const QString &virhe,
+                const QString &varmenneVirhe, const QString &salaus, int ms, const QString &runko);
+private slots:
+    void istuntoAuki();
+    void istuntoVirhe();
+    void yhdistetty();
+    void jatka();
+    void socketVirhe();
+    void aikakatkaisu();
+private:
+    static int laheta(void *o, const unsigned char *d, size_t n);
+    static int vastaanota(void *o, unsigned char *d, size_t n);
+    void avaa();
+    bool pura(bool suljettu, int *http, QByteArray *runko, QString *virhe) const;
+    void lopeta(int http, const QString &virhe, const QString &varmenneVirhe = QString(),
+                const QByteArray &runko = QByteArray());
+    static QString virheteksti(int r);
+
+    mbedtls_entropy_context m_entropia;
+    mbedtls_ctr_drbg_context m_satunnainen;
+    mbedtls_x509_crt m_juuret;
+    mbedtls_ssl_config m_asetukset;
+    mbedtls_ssl_context m_ssl;
+    int m_alustus;
+    int m_juuria;
+    bool m_kaynnissa, m_tls, m_katelty;
+    QTcpSocket m_socket;
+    QTimer m_ajastin;
+    QTime m_kello;
+    QString m_tunnus, m_palvelin;
+    QByteArray m_pyynto, m_data;
+    int m_lahetetty;
+#ifdef Q_OS_SYMBIAN
+    QNetworkSession *m_istunto;
+#endif
+};
+#endif

@@ -4,7 +4,8 @@ Mastodon-sovellus Nokia E7:lle (Symbian Belle, Reborn). Kesken: nyt mukana on va
 
 ## Rakenne
 
-- `testi/` – yhteystesti (Qt/QML)
+- `testi/` – yhteystesti (Qt/QML, HTTPS: mbedTLS 3.6.8)
+- `konetesti/` – samat verkkotestit tietokoneella
 - `kaanna.sh` – kääntää `.sis`-paketin Dockerissa
 
 ## Toiminta

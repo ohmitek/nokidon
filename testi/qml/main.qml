@@ -14,13 +14,13 @@ Rectangle {
         kaynnissa = true;
         oma = "Haetaan..."; omaVari = "#cccccc";
         huono = "Odottaa"; huonoVari = "#cccccc";
-        testi.hae("oma", "https://mementomori.social/api/v2/instance");
+        testi.hae("oma", "mementomori.social", "/api/v2/instance");
     }
 
     Connections {
         target: testi
         onValmis: {
-            var lisa = (salaus ? "\nSalaus: " + salaus : "") + (sslVirheet ? "\nSSL: " + sslVirheet : "");
+            var lisa = (salaus ? "\nSalaus: " + salaus : "") + (varmenneVirhe ? "\n" + varmenneVirhe : "") + "\nAika: " + ms + " ms";
             if (tunnus == "oma") {
                 try {
                     if (virhe) throw virhe;
@@ -32,12 +32,12 @@ Rectangle {
                     juuri.omaVari = "#ff8a80";
                 }
                 juuri.huono = "Haetaan...";
-                testi.hae("huono", "https://self-signed.badssl.com/");
+                testi.hae("huono", "self-signed.badssl.com", "/");
             } else {
                 if (http > 0) {
                     juuri.huono = "VAARA: virheellinen varmenne hyväksyttiin" + lisa;
                     juuri.huonoVari = "#ff8a80";
-                } else if (sslVirheet) {
+                } else if (varmenneVirhe) {
                     juuri.huono = "OK: virheellinen varmenne hylättiin" + lisa;
                     juuri.huonoVari = "#7ee08a";
                 } else {
@@ -57,7 +57,7 @@ Rectangle {
             id: sisalto
             width: parent.width
             spacing: 8
-            Text { text: "E7don-yhteystesti"; color: "white"; font.pixelSize: 26 }
+            Text { text: "E7don-yhteystesti 0.2"; color: "white"; font.pixelSize: 26 }
             Text { text: testi.ymparisto(); color: "#aaaaaa"; font.pixelSize: 17; width: parent.width; wrapMode: Text.Wrap }
             Text { text: "1. mementomori.social"; color: "white"; font.pixelSize: 20 }
             Text { text: juuri.oma; textFormat: Text.PlainText; color: juuri.omaVari; font.pixelSize: 18; width: parent.width; wrapMode: Text.Wrap }

@@ -3,12 +3,12 @@
 #include <QDeclarativeEngine>
 #include <QDeclarativeView>
 #include <QUrl>
-#include "yhteystesti.h"
+#include "tlshaku.h"
 
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
-    Yhteystesti testi;
+    TlsHaku testi;
     QDeclarativeView nakyma;
     nakyma.rootContext()->setContextProperty(QString::fromLatin1("testi"), &testi);
     QObject::connect(nakyma.engine(), SIGNAL(quit()), &app, SLOT(quit()));

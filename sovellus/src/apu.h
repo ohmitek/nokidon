@@ -1,0 +1,23 @@
+#ifndef APU_H
+#define APU_H
+#include <QObject>
+#include <QSettings>
+#include <QString>
+
+// Asetukset sovelluksen yksityisessa kansiossa seka pienet apufunktiot QML:lle.
+class Apu : public QObject
+{
+    Q_OBJECT
+public:
+    explicit Apu(const QString &asetustiedosto, QObject *parent = 0);
+    static QString oletustiedosto();
+    Q_INVOKABLE QString lue(const QString &avain) const;
+    Q_INVOKABLE bool tallenna(const QString &avain, const QString &arvo);
+    Q_INVOKABLE void unohdaKaikki();
+    Q_INVOKABLE void avaaSelain(const QString &osoite) const;
+    Q_INVOKABLE QString tuoKirjautuminen() const;
+    Q_INVOKABLE static QString teksti(const QString &html);
+private:
+    QSettings m_asetukset;
+};
+#endif

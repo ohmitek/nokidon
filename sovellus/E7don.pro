@@ -1,15 +1,15 @@
 TEMPLATE = app
-TARGET = E7donTesti
-VERSION = 0.2.0
+TARGET = E7don
+VERSION = 0.3.0
 QT += core gui network declarative
-HEADERS += src/tlshaku.h src/juurivarmenteet.h
-SOURCES += src/main.cpp src/tlshaku.cpp
+HEADERS += src/tlshaku.h src/apu.h src/juurivarmenteet.h
+SOURCES += src/main.cpp src/tlshaku.cpp src/apu.cpp
 RESOURCES += resurssit.qrc
 include(mbedtls/mbedtls.pri)
 symbian {
-    TARGET.UID3 = 0xE7D0A001
+    TARGET.UID3 = 0xE7D0A002
     TARGET.CAPABILITY += NetworkServices
-    TARGET.EPOCHEAPSIZE = 0x20000 0x2000000
+    TARGET.EPOCHEAPSIZE = 0x20000 0x4000000
     TARGET.EPOCSTACKSIZE = 0x14000
     LIBS += -lrandom
     MMP_RULES += "OPTION GCCE -std=gnu99"

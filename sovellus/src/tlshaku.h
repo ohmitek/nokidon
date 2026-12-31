@@ -14,7 +14,7 @@
 #include <QNetworkSession>
 #endif
 
-// HTTPS GET mbedTLS:lla, yksi haku kerrallaan. Varmenne tarkistetaan aina.
+// HTTPS-pyynnot mbedTLS:lla, yksi haku kerrallaan. Varmenne tarkistetaan aina.
 class TlsHaku : public QObject
 {
     Q_OBJECT
@@ -22,7 +22,12 @@ public:
     explicit TlsHaku(QObject *parent = 0);
     ~TlsHaku();
     Q_INVOKABLE QString ymparisto() const;
-    Q_INVOKABLE void hae(const QString &tunnus, const QString &palvelin, const QString &polku);
+    Q_INVOKABLE void hae(const QString &tunnus, const QString &palvelin, const QString &polku,
+                         const QString &avain = QString());
+    Q_INVOKABLE void laheta(const QString &tunnus, const QString &palvelin, const QString &polku,
+                            const QString &lomake);
+    // Hakee ilman palvelimen oikeaa juurivarmennetta: yhteyden PITAA epaonnistua varmenteeseen.
+    Q_INVOKABLE void tarkistaVarmennus(const QString &tunnus, const QString &palvelin);
 signals:
     // varmenneVirhe on tyhja, jos vika ei ollut varmenteessa.
     void valmis(const QString &tunnus, int http, const QString &virhe,
@@ -35,8 +40,9 @@ private slots:
     void socketVirhe();
     void aikakatkaisu();
 private:
-    static int laheta(void *o, const unsigned char *d, size_t n);
+    static int kirjoita(void *o, const unsigned char *d, size_t n);
     static int vastaanota(void *o, unsigned char *d, size_t n);
+    void aloita(const QString &tunnus, const QString &palvelin, const QByteArray &pyynto, bool luota);
     void avaa();
     bool pura(bool suljettu, int *http, QByteArray *runko, QString *virhe) const;
     void lopeta(int http, const QString &virhe, const QString &varmenneVirhe = QString(),
@@ -45,12 +51,12 @@ private:
 
     mbedtls_entropy_context m_entropia;
     mbedtls_ctr_drbg_context m_satunnainen;
-    mbedtls_x509_crt m_juuret;
+    mbedtls_x509_crt m_juuret, m_vaara;
     mbedtls_ssl_config m_asetukset;
     mbedtls_ssl_context m_ssl;
     int m_alustus;
     int m_juuria;
-    bool m_kaynnissa, m_tls, m_katelty;
+    bool m_kaynnissa, m_tls, m_katelty, m_luota;
     QTcpSocket m_socket;
     QTimer m_ajastin;
     QTime m_kello;

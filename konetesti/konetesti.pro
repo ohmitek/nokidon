@@ -1,7 +1,7 @@
 QT = core network
 CONFIG += console
 TARGET = konetesti
-INCLUDEPATH += ../testi/src
-HEADERS += ../testi/src/tlshaku.h
-SOURCES += main.cpp ../testi/src/tlshaku.cpp
-include(../testi/mbedtls/mbedtls.pri)
+INCLUDEPATH += ../sovellus/src
+HEADERS += ../sovellus/src/tlshaku.h
+SOURCES += main.cpp ../sovellus/src/tlshaku.cpp
+include(../sovellus/mbedtls/mbedtls.pri)

@@ -1,15 +1,14 @@
 # E7don
 
-Mastodon-sovellus Nokia E7:lle (Symbian Belle, Reborn). Kesken: nyt mukana on vain yhteystesti.
+Mastodon-sovellus Nokia E7:lle (Symbian Belle, Reborn).
 
 ## Rakenne
 
-- `testi/` – yhteystesti (Qt/QML, HTTPS: mbedTLS 3.6.8)
-- `konetesti/` – samat verkkotestit tietokoneella
-- `kaanna.sh` – kääntää `.sis`-paketin Dockerissa
+- `sovellus/` – sovellus (Qt/QML, HTTPS: mbedTLS 3.6.8)
+- `konetesti/` – testit tietokoneella: `./konetesti/aja.sh KANSIO`
+- `kaanna.sh` – kääntää `.sis`-paketin Dockerissa: `./kaanna.sh sovellus`
+- `kirjaudu.py` – kirjautuminen tietokoneella
 
 ## Toiminta
 
-Testi hakee Mastodon-palvelimen tiedot HTTPS:llä ja tarkistaa, että virheellinen varmenne hylätään.
-
-Kääntö: `./kaanna.sh testi` → `out/testi/E7donTesti.sis`
+Kirjautuminen ja kotiaikajanan lukeminen. Ylös/alas vierittää, R päivittää.

@@ -47,7 +47,7 @@ extern "C" mbedtls_ms_time_t mbedtls_ms_time(void)
 
 TlsHaku::TlsHaku(QObject *parent)
     : QObject(parent), m_alustus(0), m_juuria(0), m_kaynnissa(false), m_tls(false),
-      m_katelty(false), m_lahetetty(0)
+      m_katelty(false), m_luota(true), m_lahetetty(0)
 #ifdef Q_OS_SYMBIAN
     , m_istunto(0)
 #endif
@@ -55,6 +55,7 @@ TlsHaku::TlsHaku(QObject *parent)
     mbedtls_entropy_init(&m_entropia);
     mbedtls_ctr_drbg_init(&m_satunnainen);
     mbedtls_x509_crt_init(&m_juuret);
+    mbedtls_x509_crt_init(&m_vaara);
     mbedtls_ssl_config_init(&m_asetukset);
     mbedtls_ssl_init(&m_ssl);
 
@@ -64,11 +65,13 @@ TlsHaku::TlsHaku(QObject *parent)
         if (mbedtls_x509_crt_parse(&m_juuret, p, qstrlen(kJuuret[i]) + 1) == 0)
             ++m_juuria;
     }
+    // Amazonin juuri, jota Mastodon-palvelimet tuskin kayttavat.
+    mbedtls_x509_crt_parse(&m_vaara, reinterpret_cast<const unsigned char *>(kJuuret[0]),
+                           qstrlen(kJuuret[0]) + 1);
     if (!m_alustus)
         m_alustus = mbedtls_ssl_config_defaults(&m_asetukset, MBEDTLS_SSL_IS_CLIENT,
                         MBEDTLS_SSL_TRANSPORT_STREAM, MBEDTLS_SSL_PRESET_DEFAULT);
     mbedtls_ssl_conf_authmode(&m_asetukset, MBEDTLS_SSL_VERIFY_REQUIRED);
-    mbedtls_ssl_conf_ca_chain(&m_asetukset, &m_juuret, 0);
     mbedtls_ssl_conf_rng(&m_asetukset, mbedtls_ctr_drbg_random, &m_satunnainen);
 
     m_ajastin.setSingleShot(true);
@@ -86,6 +89,7 @@ TlsHaku::~TlsHaku()
     mbedtls_ssl_free(&m_ssl);
     mbedtls_ssl_config_free(&m_asetukset);
     mbedtls_x509_crt_free(&m_juuret);
+    mbedtls_x509_crt_free(&m_vaara);
     mbedtls_ctr_drbg_free(&m_satunnainen);
     mbedtls_entropy_free(&m_entropia);
 }
@@ -105,18 +109,56 @@ QString TlsHaku::ymparisto() const
         .arg(m_alustus ? QString::fromLatin1(", ALUSTUS: ") + virheteksti(m_alustus) : QString());
 }
 
-void TlsHaku::hae(const QString &tunnus, const QString &palvelin, const QString &polku)
+// Estaa ylimaaraisten otsakkeiden ujuttamisen pyyntoon.
+static QByteArray siisti(const QString &t)
+{
+    const QByteArray b = t.toUtf8();
+    QByteArray u;
+    for (int i = 0; i < b.size(); ++i)
+        if (b.at(i) > 0x20 && b.at(i) < 0x7f)
+            u.append(b.at(i));
+    return u;
+}
+
+static QByteArray otsakkeet(const char *metodi, const QString &palvelin, const QString &polku)
+{
+    return QByteArray(metodi) + ' ' + siisti(polku) + " HTTP/1.1\r\nHost: " + siisti(palvelin)
+         + "\r\nUser-Agent: E7don/0.3\r\nAccept: application/json\r\nConnection: close\r\n";
+}
+
+void TlsHaku::hae(const QString &tunnus, const QString &palvelin, const QString &polku, const QString &avain)
+{
+    QByteArray p = otsakkeet("GET", palvelin, polku);
+    if (!avain.isEmpty())
+        p += "Authorization: Bearer " + siisti(avain) + "\r\n";
+    aloita(tunnus, palvelin, p + "\r\n", true);
+}
+
+void TlsHaku::laheta(const QString &tunnus, const QString &palvelin, const QString &polku, const QString &lomake)
+{
+    const QByteArray d = siisti(lomake);
+    aloita(tunnus, palvelin, otsakkeet("POST", palvelin, polku)
+           + "Content-Type: application/x-www-form-urlencoded\r\nContent-Length: "
+           + QByteArray::number(d.size()) + "\r\n\r\n" + d, true);
+}
+
+void TlsHaku::tarkistaVarmennus(const QString &tunnus, const QString &palvelin)
+{
+    aloita(tunnus, palvelin, otsakkeet("GET", palvelin, QString::fromLatin1("/api/v2/instance")) + "\r\n", false);
+}
+
+void TlsHaku::aloita(const QString &tunnus, const QString &palvelin, const QByteArray &pyynto, bool luota)
 {
     if (m_kaynnissa)
         return;
     m_kaynnissa = true;
     m_tunnus = tunnus;
     m_palvelin = palvelin;
+    m_pyynto = pyynto;
+    m_luota = luota;
     m_tls = m_katelty = false;
     m_lahetetty = 0;
     m_data.clear();
-    m_pyynto = "GET " + polku.toUtf8() + " HTTP/1.1\r\nHost: " + palvelin.toUtf8()
-             + "\r\nUser-Agent: E7don/0.2\r\nAccept: application/json\r\nConnection: close\r\n\r\n";
     m_kello.start();
     m_ajastin.start(45000);
     if (m_alustus) {
@@ -162,6 +204,7 @@ void TlsHaku::yhdistetty()
 {
     if (!m_kaynnissa)
         return;
+    mbedtls_ssl_conf_ca_chain(&m_asetukset, m_luota ? &m_juuret : &m_vaara, 0);
     int r = mbedtls_ssl_setup(&m_ssl, &m_asetukset);
     // Asettaa seka SNI:n etta nimen, jota vasten varmenne tarkistetaan.
     if (!r)
@@ -170,12 +213,12 @@ void TlsHaku::yhdistetty()
         lopeta(0, virheteksti(r));
         return;
     }
-    mbedtls_ssl_set_bio(&m_ssl, this, laheta, vastaanota, 0);
+    mbedtls_ssl_set_bio(&m_ssl, this, kirjoita, vastaanota, 0);
     m_tls = true;
     jatka();
 }
 
-int TlsHaku::laheta(void *o, const unsigned char *d, size_t n)
+int TlsHaku::kirjoita(void *o, const unsigned char *d, size_t n)
 {
     const qint64 r = static_cast<TlsHaku *>(o)->m_socket.write(reinterpret_cast<const char *>(d), n);
     return r < 0 ? MBEDTLS_ERR_SSL_INTERNAL_ERROR : int(r);

@@ -147,9 +147,9 @@ Rectangle {
             }
             Nappi { tiivis: pysty; teksti: juuri.tr("Save"); korostettu: true; visible: sivu == "kuva" && kuvasivu.iso != ""; kaytossa: !kuvasivu.tallentaa; onPainettu: kuvasivu.tallenna() }
             Nappi { tiivis: pysty; teksti: juuri.tr("Back"); visible: voiPalata || sivu == "kuva"; kaytossa: !(tyossa && (sivu == "kirjoita" || sivu == "liite")); onPainettu: L.takaisin() }
-            Nappi { tiivis: pysty; kuvake: pysty ? "e/1f514" : ""; teksti: (pysty ? "" : juuri.tr("Notifications")) + (lukematta ? (pysty ? "" : " ") + (lukematta > 99 ? "99+" : lukematta) : ""); korostettu: lukematta > 0; visible: sivu == "koti" && !voiPalata; kaytossa: !tyossa; onPainettu: L.haeIlmoitukset("") }
-            Nappi { tiivis: pysty; kuvake: pysty ? "e/270f" : ""; teksti: pysty ? "" : juuri.tr("Write"); visible: sivu == "koti" && !voiPalata; kaytossa: !tyossa; onPainettu: L.kirjoita(null) }
-            Nappi { tiivis: pysty; kuvake: pysty ? "e/1f504" : ""; teksti: pysty ? "" : juuri.tr("Refresh"); korostettu: !pysty; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.haeKoti("") }
+            Nappi { tiivis: pysty; kuvake: pysty ? "img/bell" : ""; teksti: (pysty ? "" : juuri.tr("Notifications")) + (lukematta ? (pysty ? "" : " ") + (lukematta > 99 ? "99+" : lukematta) : ""); korostettu: lukematta > 0; visible: sivu == "koti" && !voiPalata; kaytossa: !tyossa; onPainettu: L.haeIlmoitukset("") }
+            Nappi { tiivis: pysty; kuvake: pysty ? "img/pencil" : ""; teksti: pysty ? "" : juuri.tr("Write"); visible: sivu == "koti" && !voiPalata; kaytossa: !tyossa; onPainettu: L.kirjoita(null) }
+            Nappi { tiivis: pysty; kuvake: pysty ? "img/refresh" : ""; teksti: pysty ? "" : juuri.tr("Refresh"); korostettu: !pysty; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.haeKoti("") }
             Nappi { tiivis: pysty; kuvake: pysty ? "img/menu" : ""; teksti: pysty ? "" : juuri.tr("Menu"); visible: sivu == "koti" && !voiPalata; onPainettu: valikko.visible = true }
             Nappi { tiivis: pysty; teksti: juuri.tr("Close"); visible: sivu == "alku" || sivu == "koodi"; onPainettu: Qt.quit() }
         }

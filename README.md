@@ -1,6 +1,6 @@
 # Nokidon <img src="app/nokidon.svg" width="56" align="center" alt="Nokidon logo">
 
-Mastodon app for the Nokia E7 (Symbian Belle, Reborn). Works with any Mastodon server.
+Mastodon app for the Nokia E7 (Symbian Belle, Reborn).
 
 ## Structure
 
@@ -17,8 +17,13 @@ Timelines, images, notifications, conversations, profiles, search, polls, bookma
 
 Keys: up/down scroll, R refreshes, N writes a post, I opens notifications, H searches, S saves the open image, Backspace goes back.
 
-Emojis: [Twemoji](https://github.com/jdecked/twemoji), CC-BY 4.0.
+## Licence
 
-Root certificates: [Mozilla CA list](https://wiki.mozilla.org/CA), [MPL 2.0](https://www.mozilla.org/MPL/2.0/), made with `roots.py`.
+Nokidon is under the [MIT licence](LICENSE). It includes these parts with their own licences:
+
+- [mbedTLS](app/mbedtls/LICENSE) – Apache 2.0
+- [libwebp](app/webp/COPYING) – BSD 3-Clause
+- Emojis: [Twemoji](https://github.com/jdecked/twemoji) – CC-BY 4.0, images made smaller
+- Root certificates: [Mozilla CA list](https://wiki.mozilla.org/CA) – MPL 2.0, made with `roots.py`
 
 <img src="docs/nokidon-portrait.jpg" height="420" alt="Nokidon in portrait on a Nokia E7"> <img src="docs/nokidon-landscape.jpg" height="420" alt="Nokidon in landscape with the keyboard open">

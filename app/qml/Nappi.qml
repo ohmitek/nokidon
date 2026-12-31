@@ -6,14 +6,14 @@ Rectangle {
     property bool korostettu: false
     property bool kaytossa: true
     property bool tiivis: false
-    property string kuvake: "" // name of an emoji image
+    property string kuvake: "" // image in the resources, e.g. e/1f514
     signal painettu
     width: sisalto.width + (kuvake != "" ? 18 : tiivis ? 16 : 32); height: 48; radius: 6
     color: !kaytossa ? vari.kortti : alue.pressed ? vari.painettu : korostettu ? vari.korostus : vari.nappi
     Row {
         id: sisalto
         anchors.centerIn: parent; spacing: nappi.kuvake != "" && t.text != "" ? 5 : 0
-        Image { source: nappi.kuvake != "" ? "qrc:/e/" + nappi.kuvake + ".png" : ""; visible: nappi.kuvake != ""; width: visible ? 22 : 0; height: 22; anchors.verticalCenter: parent.verticalCenter; opacity: nappi.kaytossa ? 1 : 0.5 }
+        Image { source: nappi.kuvake != "" ? "qrc:/" + nappi.kuvake + ".png" : ""; visible: nappi.kuvake != ""; width: visible ? 22 : 0; height: 22; anchors.verticalCenter: parent.verticalCenter; opacity: nappi.kaytossa ? 1 : 0.5 }
         Text { id: t; anchors.verticalCenter: parent.verticalCenter; color: nappi.kaytossa ? vari.teksti : "#888899"; font.pixelSize: nappi.tiivis ? 16 : 19 }
     }
     MouseArea { id: alue; anchors.fill: parent; enabled: nappi.kaytossa; onClicked: nappi.painettu() }

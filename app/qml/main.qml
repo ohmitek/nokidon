@@ -52,6 +52,7 @@ Rectangle {
     property bool voiPalata: false
     property string aikajananLaji: "home"
     onSivuChanged: {
+        piirraLista();
         if (sivu == "kirjoita") syotto.forceActiveFocus();
         else if (sivu == "haku") hakukentta.kohdista();
         else if (sivu == "liite") kuvaus.kohdista();
@@ -87,8 +88,26 @@ Rectangle {
     function kysyPoisto(tunnus) { vahvistus.poistettava = tunnus; vahvistus.visible = true; }
     function vastaa(i) { L.kirjoita(ketju.get(i)); }
 
+    function nykylista() { return sivu == "koti" ? aikajana : sivu == "ketju" ? keskustelu : sivu == "tilit" ? tilinakyma : sivu == "ilmoitukset" ? ilmoituslista : sivu == "profiili" ? profiilinakyma : sivu == "haku" ? hakulista : null; }
+    // The phone may leave the bottom of a list unpainted when the list was resized while hidden.
+    // A tiny scroll there and back paints it.
+    Timer {
+        id: piirto
+        property bool palaa: false
+        property variant kohdelista: null
+        interval: 60
+        onTriggered: {
+            if (palaa) { palaa = false; kohdelista.contentY -= 2; return; }
+            var l = nykylista();
+            if (!l || l.moving) return;
+            kohdelista = l; palaa = true; l.contentY += 2; start();
+        }
+    }
+    function piirraLista() { if (!piirto.palaa) piirto.restart(); }
+    onPystyChanged: piirraLista()
+
     Keys.onPressed: {
-        var l = sivu == "koti" ? aikajana : sivu == "ketju" ? keskustelu : sivu == "tilit" ? tilinakyma : sivu == "ilmoitukset" ? ilmoituslista : sivu == "profiili" ? profiilinakyma : sivu == "haku" ? hakulista : null;
+        var l = nykylista();
         if ((sivu == "kuva" || sivu == "valitse") && event.key == Qt.Key_Backspace) { L.takaisin(); event.accepted = true; }
         if (sivu == "kuva" && event.key == Qt.Key_S) { kuvasivu.tallenna(); event.accepted = true; }
         if (!l) return;
@@ -113,13 +132,14 @@ Rectangle {
     Rectangle {
         id: palkki
         width: parent.width; height: Math.max(56, napit.height + 8); color: vari.palkki; z: 2
-        Text { id: otsake; anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter } width: parent.width - napit.width - 22; elide: Text.ElideRight; textFormat: Text.PlainText; text: sivu == "ilmoitukset" ? juuri.tr("Notifications") : sivu == "profiili" ? juuri.tr("Profile") : sivu == "haku" ? juuri.tr("Search") : sivu == "koti" && aikajananLaji != "home" ? (aikajananLaji == "local" ? juuri.tr("Local") : aikajananLaji == "kirjanmerkit" ? juuri.tr("Bookmarks") : aikajananLaji) : "Nokidon"; color: vari.teksti; font.pixelSize: pysty ? 21 : 24 }
-        // In portrait three buttons are icons, so that the title fits on the same row.
+        Image { id: logo; visible: otsake.text == "Nokidon"; x: 6; anchors.verticalCenter: parent.verticalCenter; source: "qrc:/img/logo" + (pysty ? 38 : 42) + ".png" }
+        Text { id: otsake; x: logo.visible ? logo.x + logo.width + 4 : 14; anchors.verticalCenter: parent.verticalCenter; width: parent.width - napit.width - x - 6; elide: Text.ElideRight; textFormat: Text.PlainText; text: sivu == "ilmoitukset" ? juuri.tr("Notifications") : sivu == "profiili" ? juuri.tr("Profile") : sivu == "haku" ? juuri.tr("Search") : sivu == "koti" && aikajananLaji != "home" ? (aikajananLaji == "local" ? juuri.tr("Local") : aikajananLaji == "kirjanmerkit" ? juuri.tr("Bookmarks") : aikajananLaji) : "Nokidon"; color: vari.teksti; font.pixelSize: 21 }
+        // In portrait the buttons are icons, so that the title fits on the same row.
         Flow {
             id: napit
             anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
             width: Math.min(parent.width - 8, rivinLeveys())
-            spacing: pysty ? 4 : 6
+            spacing: 4
             function rivinLeveys() {
                 var l = 0;
                 for (var i = 0; i < children.length; ++i) if (children[i].visible) l += children[i].width + spacing;
@@ -127,16 +147,17 @@ Rectangle {
             }
             Nappi { tiivis: pysty; teksti: juuri.tr("Save"); korostettu: true; visible: sivu == "kuva" && kuvasivu.iso != ""; kaytossa: !kuvasivu.tallentaa; onPainettu: kuvasivu.tallenna() }
             Nappi { tiivis: pysty; teksti: juuri.tr("Back"); visible: voiPalata || sivu == "kuva"; kaytossa: !(tyossa && (sivu == "kirjoita" || sivu == "liite")); onPainettu: L.takaisin() }
-            Nappi { tiivis: pysty; kuvake: pysty ? "1f514" : ""; teksti: (pysty ? "" : juuri.tr("Notifications")) + (lukematta ? (pysty ? "" : " ") + (lukematta > 99 ? "99+" : lukematta) : ""); korostettu: lukematta > 0; visible: sivu == "koti" && !voiPalata; kaytossa: !tyossa; onPainettu: L.haeIlmoitukset("") }
-            Nappi { tiivis: pysty; kuvake: pysty ? "270f" : ""; teksti: pysty ? "" : juuri.tr("Write"); visible: sivu == "koti" && !voiPalata; kaytossa: !tyossa; onPainettu: L.kirjoita(null) }
-            Nappi { tiivis: pysty; kuvake: pysty ? "1f504" : ""; teksti: pysty ? "" : juuri.tr("Refresh"); korostettu: !pysty; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.haeKoti("") }
-            Nappi { tiivis: pysty; teksti: juuri.tr("Menu"); visible: sivu == "koti" && !voiPalata; onPainettu: valikko.visible = true }
+            Nappi { tiivis: pysty; kuvake: pysty ? "e/1f514" : ""; teksti: (pysty ? "" : juuri.tr("Notifications")) + (lukematta ? (pysty ? "" : " ") + (lukematta > 99 ? "99+" : lukematta) : ""); korostettu: lukematta > 0; visible: sivu == "koti" && !voiPalata; kaytossa: !tyossa; onPainettu: L.haeIlmoitukset("") }
+            Nappi { tiivis: pysty; kuvake: pysty ? "e/270f" : ""; teksti: pysty ? "" : juuri.tr("Write"); visible: sivu == "koti" && !voiPalata; kaytossa: !tyossa; onPainettu: L.kirjoita(null) }
+            Nappi { tiivis: pysty; kuvake: pysty ? "e/1f504" : ""; teksti: pysty ? "" : juuri.tr("Refresh"); korostettu: !pysty; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.haeKoti("") }
+            Nappi { tiivis: pysty; kuvake: pysty ? "img/menu" : ""; teksti: pysty ? "" : juuri.tr("Menu"); visible: sivu == "koti" && !voiPalata; onPainettu: valikko.visible = true }
             Nappi { tiivis: pysty; teksti: juuri.tr("Close"); visible: sivu == "alku" || sivu == "koodi"; onPainettu: Qt.quit() }
         }
     }
 
     Rectangle {
         id: tila
+        onHeightChanged: piirraLista()
         anchors.top: palkki.bottom
         width: parent.width; height: ilmoitus ? tilateksti.height + 12 : 0
         color: vari.tila; clip: true; z: 1

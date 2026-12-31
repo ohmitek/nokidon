@@ -214,8 +214,11 @@ int main(int c, char **v)
     printf("kuvia %d, epaonnistui %d, kattelyja %d\n", haettu, epaonnistui, kuvahaku.kattelyja());
     tarkista(haettu >= 3 && epaonnistui == 0, "kuvat latautuvat"); tarkista(kuvahaku.kattelyja() < haettu, "yhteytta kaytetaan uudelleen");
     kuva("3-koti");
-    n.resize(360, 640); r->setProperty("lukematta", 150); odota(250);
-    for (const char *kieli : {"en", "fi"}) { r->setProperty("kieli", kieli); odota(60); tarkista(js("palkki.height == 56 && !otsake.truncated && otsake.paintedWidth <= otsake.width").toBool(), "otsikko ja napit samalla rivilla"); }
+    r->setProperty("lukematta", 150);
+    for (const QSize &koko : {QSize(360, 640), QSize(640, 360)}) for (const char *kieli : {"en", "fi"}) {
+        n.resize(koko); r->setProperty("kieli", kieli); odota(250);
+        tarkista(js("palkki.height == 56 && logo.visible && logo.status == Image.Ready && !otsake.truncated").toBool(), "logo, otsikko ja napit samalla rivilla"); }
+    kaappaa("3c-koti-99"); n.resize(360, 640); odota(250);
     kaappaa("3b-koti-pysty-99"); r->setProperty("kieli", "en"); r->setProperty("lukematta", 3); n.resize(640, 360); odota(100);
     js("julkaisut.setProperty(0,'varoitus','Testivaroitus')"); odota(); kuva("4-varoitus");
     js("vierita(aikajana,500)"); odota(); kuva("5-vieritetty");
@@ -264,7 +267,8 @@ int main(int c, char **v)
     js("L.haeIlmoitukset(ilmoitukset.get(4).rivi)"); odota(); tarkista(js("ilmoitukset.count").toInt() == 10 && tls.viimePolku.contains("max_id=896"), "vanhemmat ilmoitukset");
     js("juuri.avaa(ilmoitukset.get(0).julkaisu)"); odota(300); tarkista(sivu() == "ketju", "ilmoituksesta keskusteluun");
     js("L.takaisin()"); tarkista(sivu() == "ilmoitukset", "takaisin ilmoituksiin");
-    js("L.takaisin()"); tarkista(sivu() == "koti", "ilmoituksista aikajanalle");
+    js("aikajana.contentY = 120; L.takaisin()"); tarkista(sivu() == "koti", "ilmoituksista aikajanalle");
+    odota(90); tarkista(js("aikajana.contentY").toInt() == 122, "lista piirretaan uudelleen"); odota(250); tarkista(js("aikajana.contentY").toInt() == 120, "lista palaa paikalleen"); js("aikajana.contentY = 0");
     js("L.kirjoita(null)"); js("L.julkaise('  ')"); tarkista(sivu() == "kirjoita" && !r->property("tyossa").toBool(), "tyhjaa ei julkaista");
     // Attaching an image
     js("L.valitseKuva()"); odota(600);

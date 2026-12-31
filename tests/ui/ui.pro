@@ -9,3 +9,4 @@ RESOURCES += ../../app/emojit.qrc
 include(../../app/mbedtls/mbedtls.pri)
 include(../../app/webp/webp.pri)
 RESOURCES += ../../app/certificates.qrc
+RESOURCES += ../../app/images.qrc

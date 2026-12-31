@@ -1,6 +1,6 @@
 TEMPLATE = app
 TARGET = E7don
-VERSION = 0.10.3
+VERSION = 0.10.4
 QT += core gui network declarative
 HEADERS += src/tlshaku.h src/apu.h src/kuuntelija.h src/kuvahaku.h src/kuvavalitsin.h
 SOURCES += src/main.cpp src/tlshaku.cpp src/apu.cpp src/kuuntelija.cpp src/kuvahaku.cpp src/kuvavalitsin.cpp
@@ -9,7 +9,7 @@ include(mbedtls/mbedtls.pri)
 include(webp/webp.pri)
 symbian {
     # The phone caches icons by file name: change the name whenever the icon changes.
-    ICONFILE = e7don_icon2.mif
+    ICONFILE = e7don_icon3.mif
     BLD_INF_RULES.prj_extensions += "START EXTENSION s60/mifconv" "OPTION SOURCES -c32 e7don" "OPTION SOURCEDIR ." \
         "OPTION TARGETFILE $$ICONFILE" "OPTION SVGENCODINGVERSION 3" "END"
     RSS_RULES.number_of_icons = 1

@@ -1,19 +1,20 @@
 # E7don
 
-Mastodon-sovellus Nokia E7:lle (Symbian Belle, Reborn).
+Mastodon app for the Nokia E7 (Symbian Belle, Reborn). Works with any Mastodon server.
 
-## Rakenne
+## Structure
 
-- `sovellus/` – sovellus (Qt/QML, HTTPS: mbedTLS 3.6.8, WebP: libwebp 1.6.0)
-- `konetesti/` – testit tietokoneella: `./konetesti/aja.sh KANSIO`
-- `kaanna.sh` – kääntää `.sis`-paketin Dockerissa: `./kaanna.sh sovellus`
-- `emojit.py` – tekee emojikuvat
-- `kirjaudu.py` – kirjautuminen tietokoneella
+- `app/` – the app (Qt/QML, HTTPS: mbedTLS 3.6.8, WebP: libwebp 1.6.0)
+- `app/qml/suomi.js` – Finnish texts
+- `tests/` – tests on a computer: `./tests/run.sh DIR`
+- `build.sh` – builds the `.sis` package in Docker: `./build.sh app`
+- `emoji.py`, `roots.py` – make the emoji images and the root certificate list
+- `login.py` – login on a computer
 
-## Toiminta
+## Features
 
-Aikajanat, kuvat, ilmoitukset, keskustelut, profiilit, haku, kyselyt, kirjanmerkit, julkaiseminen kuvineen, vastaukset, tykkäykset ja tehostukset.
+Timelines, images, notifications, conversations, profiles, search, polls, bookmarks, posting with images, replies, likes and boosts. Languages: English and Finnish. Themes: dark and black.
 
-Näppäimet: ylös/alas vierittää, R päivittää, N kirjoittaa, I avaa ilmoitukset, H hakee, S tallentaa avatun kuvan, askelpalautin palaa.
+Keys: up/down scroll, R refreshes, N writes a post, I opens notifications, H searches, S saves the open image, Backspace goes back.
 
-Emojit: [Twemoji](https://github.com/jdecked/twemoji), CC-BY 4.0.
+Emojis: [Twemoji](https://github.com/jdecked/twemoji), CC-BY 4.0.

@@ -50,9 +50,14 @@ Item {
                         width: 60; height: 24; radius: 4; color: "#cc000000"
                         Text { anchors.centerIn: parent; text: "Video"; color: "white"; font.pixelSize: 15 }
                     }
-                    MouseArea { anchors.fill: parent; onClicked: juuri.naytaKuva(tiedot.osoite, tiedot.teksti) }
+                    MouseArea { anchors.fill: parent; onClicked: juuri.naytaKuva(tiedot.osoite, tiedot.teksti, tiedot.iso) }
                 }
             }
+        }
+        Linkki { property variant tiedot: kortti != "" ? JSON.parse(kortti) : null; visible: kortti != "" && julkaisu.esilla; width: parent.width; osoite: tiedot ? tiedot.osoite : ""; otsikko: tiedot ? tiedot.otsikko : ""; kuvaosoite: tiedot && julkaisu.esilla ? tiedot.kuva : "" }
+        Repeater {
+            model: julkaisu.avattu && julkaisu.esilla && linkit != "" ? linkit.split("\n") : 0
+            Linkki { width: sisus.width; osoite: modelData }
         }
         Text { text: vastauksia + " vastausta   " + tehostuksia + " tehostusta" + (tehostettu ? " (sinäkin)" : "") + "   " + tykkayksia + " tykkäystä" + (tykatty ? " (sinäkin)" : ""); color: "#9a9ab8"; font.pixelSize: 14; width: parent.width; wrapMode: Text.Wrap }
         Flow {

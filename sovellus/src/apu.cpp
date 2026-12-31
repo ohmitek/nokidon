@@ -63,9 +63,32 @@ QString Apu::tuoKirjautuminen() const
     return QString();
 }
 
+QString Apu::linkit(const QString &html)
+{
+    QStringList u;
+    QRegExp a(QString::fromLatin1("<a\\s([^>]*)>"), Qt::CaseInsensitive);
+    QRegExp osoite(QString::fromLatin1("href=\"([^\"]*)\""), Qt::CaseInsensitive);
+    QRegExp ohita(QString::fromLatin1("class=\"[^\"]*(mention|hashtag)|rel=\"[^\"]*\\btag\\b"), Qt::CaseInsensitive);
+    for (int p = 0; (p = a.indexIn(html, p)) >= 0; p += a.matchedLength()) {
+        const QString m = a.cap(1);
+        if (ohita.indexIn(m) >= 0 || osoite.indexIn(m) < 0)
+            continue;
+        QString o = osoite.cap(1);
+        o.replace(QString::fromLatin1("&amp;"), QString::fromLatin1("&"));
+        const bool verkko = o.startsWith(QString::fromLatin1("https://"), Qt::CaseInsensitive)
+                         || o.startsWith(QString::fromLatin1("http://"), Qt::CaseInsensitive);
+        if (verkko && !o.contains(QRegExp(QString::fromLatin1("\\s"))) && !u.contains(o))
+            u.append(o);
+    }
+    return u.join(QString::fromLatin1("\n"));
+}
+
 QString Apu::teksti(const QString &html)
 {
     QString t = html;
+    // Mastodon merkitsee pitkan osoitteen piilotettavat osat valmiiksi.
+    t.remove(QRegExp(QString::fromLatin1("<span class=\"invisible\">[^<]*</span>")));
+    t.replace(QRegExp(QString::fromLatin1("<span class=\"ellipsis\">([^<]*)</span>")), QString::fromLatin1("\\1..."));
     t.replace(QRegExp(QString::fromLatin1("<br\\s*/?>"), Qt::CaseInsensitive), QString::fromLatin1("\n"));
     t.replace(QRegExp(QString::fromLatin1("</p>\\s*<p[^>]*>"), Qt::CaseInsensitive), QString::fromLatin1("\n\n"));
     t.replace(QRegExp(QString::fromLatin1("<li[^>]*>"), Qt::CaseInsensitive), QString::fromLatin1("\n- "));

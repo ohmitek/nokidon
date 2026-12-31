@@ -112,7 +112,10 @@ int main(int c, char **v)
         QJsonArray l = QJsonDocument::fromJson(f.readAll()).array();
         QJsonObject o = l[0].toObject(), t = o["account"].toObject();
         const QJsonArray h{QJsonObject{{"shortcode", "testi"}, {"static_url", l[1].toObject()["account"].toObject()["avatar_static"]}}};
-        o["content"] = "<p>Hymi\xC3\xB6 :testi: ja :outo: t\xC3\xA4ss\xC3\xA4</p>"; o["emojis"] = h; o["spoiler_text"] = ""; o["sensitive"] = false;
+        o["content"] = "<p>Hymi\xC3\xB6 :testi: ja :outo: t\xC3\xA4ss\xC3\xA4</p>"; o["emojis"] = h;
+        o["content"] = o["content"].toString() + QString::fromUtf8("<p><a href=\"https://esimerkki.fi/pitka/polku?a=1&amp;b=2\" rel=\"nofollow noopener\"><span class=\"invisible\">https://</span><span class=\"ellipsis\">esimerkki.fi/pitka/pol</span><span class=\"invisible\">ku?a=1&amp;b=2</span></a> "
+            "<a href=\"https://uutiset.fi/juttu\">uutiset.fi/juttu</a> <a href=\"https://x.fi/tags/a\" class=\"mention hashtag\" rel=\"tag\">#<span>a</span></a></p>");
+        o["card"] = QJsonObject{{"url", "https://uutiset.fi/juttu"}, {"title", QString::fromUtf8("Uutisen otsikko, joka on sen verran pitk\xC3\xA4, ett\xC3\xA4 se jatkuu varmasti toiselle riville asti")}, {"image", h[0].toObject()["static_url"]}}; o["spoiler_text"] = ""; o["sensitive"] = false;
         o["poll"] = QJsonObject{{"id", "33"}, {"expired", false}, {"voted", false}, {"multiple", false}, {"votes_count", 3},
             {"options", QJsonArray{QJsonObject{{"title", "Joo"}, {"votes_count", 1}}, QJsonObject{{"title", "Ei"}, {"votes_count", 2}}}}};
         t["acct"] = "mina"; o["account"] = t; l[0] = o;
@@ -216,9 +219,21 @@ int main(int c, char **v)
     tarkista(js("julkaisut.count").toInt() == 2 * maara && tls.viimePolku.contains("max_id="), "vanhemmat lisataan loppuun");
     js("julkaisut.setProperty(0,'varoitus','')");
     js("juuri.avaa(julkaisut.get(0).tunnus)"); odota(300);
-    tarkista(sivu() == "ketju" && js("ketju.count").toInt() == 4, "keskustelu avautuu"); odota(1500); kuva("7-ketju");
-    js("var o = JSON.parse(julkaisut.get(0).kuvalista)[0]; juuri.naytaKuva(o.osoite, 'Kuvan kuvausteksti')"); odota(600);
-    tarkista(sivu() == "kuva", "kuva avautuu"); kuva("10-kuva");
+    tarkista(sivu() == "ketju" && js("ketju.count").toInt() == 4, "keskustelu avautuu"); odota(1500);
+    tarkista(js("ketju.get(1).linkit").toString() == "https://esimerkki.fi/pitka/polku?a=1&b=2" && js("JSON.parse(ketju.get(1).kortti).osoite").toString() == "https://uutiset.fi/juttu", "linkit tunnistetaan");
+    tarkista(js("ketju.get(1).sisalto").toString().endsWith("esimerkki.fi/pitka/pol... uutiset.fi/juttu #a"), "osoite lyhenee tekstissa");
+    js("ketju.setProperty(1, 'kortti', JSON.stringify({ osoite: 'https://uutiset.fi/juttu', otsikko: 'Uutisen otsikko, joka on sen verran pitkä, että se jatkuu varmasti toiselle ja kolmannellekin riville asti', kuva: ketju.get(1).naama }))");
+    js("keskustelu.positionViewAtIndex(1, 2)"); odota(1500); kuva("7b-linkit");
+ kuva("7-ketju");
+    js("var o = JSON.parse(julkaisut.get(0).kuvalista)[0]; juuri.naytaKuva(o.osoite, 'Kuvan kuvausteksti', o.iso || julkaisut.get(1).naama)"); odota(600);
+    tarkista(sivu() == "kuva", "kuva avautuu");
+    kuvahaku.asetaTallennuskansio(k.path() + "/galleria"); js("kuvasivu.tallenna()");
+    for (int i = 0; i < 60 && js("kuvasivu.tallentaa").toBool(); ++i) odota(250);
+    const QStringList tallessa = QDir(k.path() + "/galleria").entryList(QDir::Files);
+    tarkista(tallessa.size() == 1 && r->property("ilmoitus").toString().startsWith("Kuva tallennettiin") && !QImage(k.path() + "/galleria/" + tallessa.value(0)).isNull(), "kuva tallentuu galleriaan");
+    kuva("10-kuva");
+    js("kuvahaku.tallenna('https://mementomori.social/ei-ole.jpg', isokuva.osoite)"); odota(1500);
+    tarkista(r->property("ilmoitus").toString().contains(QString::fromUtf8("pienempi versio")) && QDir(k.path() + "/galleria").entryList(QDir::Files).size() == 2, "esikatselukuva varalla");
     js("L.takaisin()"); tarkista(sivu() == "ketju", "kuvasta takaisin");
     js("juuri.toimi(julkaisut.get(0).tunnus,'favourite')"); odota();
     tarkista(js("ketju.get(1).tykatty && julkaisut.get(0).tykatty && ketju.get(1).tykkayksia == 7").toBool(), "tykkays paivittyy");
@@ -304,6 +319,7 @@ int main(int c, char **v)
     const QString e = Apu::emojit(QString::fromUtf8("a<b \xF0\x9F\x91\x8D\xF0\x9F\x8F\xBD \xF0\x9F\x87\xAB\xF0\x9F\x87\xAE \xE2\x9D\xA4\xEF\xB8\x8F 1"));
     tarkista(e.contains("a&lt;b") && e.contains("1f44d.png") && e.contains("1f1eb-1f1ee.png") && e.contains("2764.png") && !e.contains("1f3fd") && e.endsWith(" 1"), "emojit kuviksi");
     tarkista(Apu::emojit("Tavallinen 123 #teksti \xC3\xA4").isEmpty(), "tavallinen teksti ennallaan");
+    tarkista(Apu::linkit("<a href=\"javascript:x\">a</a><a href=\"file:///c\">b</a><a class=\"u-url mention\" href=\"https://x.fi/@a\">c</a>").isEmpty(), "vain verkkolinkit");
     const QString om = Apu::emojit(":a: <b> :c: 12:30:45", "a file:///x/1\nc https://paha.fi/x");
     tarkista(om.startsWith("<img src=\"file:///x/1\"") && om.endsWith(" &lt;b&gt; :c: 12:30:45"), "omat hymiot kuviksi");
     tarkista(Apu::siivoa(QString::fromUtf8("\xF0\x9D\x97\xAF\xE2\x80\x8B!")) == "b!", "koristekirjaimet");

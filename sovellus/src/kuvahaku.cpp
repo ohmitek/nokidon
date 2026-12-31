@@ -15,8 +15,10 @@
 static const int kMaxPikselit = 2500000;
 static const qint64 kMaxValimuisti = 25 * 1024 * 1024;
 
-Kuvahaku::Kuvahaku(const QString &kansio, QObject *parent) : QObject(parent), m_kansio(kansio)
+Kuvahaku::Kuvahaku(const QString &kansio, QObject *parent) : QObject(parent), m_kansio(kansio), m_tallentaa(false)
 {
+    m_lataus.asetaEnimmaiskoko(10 * 1024 * 1024);
+    connect(&m_lataus, SIGNAL(valmis(QString,int,QString,QString,QString,int,QString)), this, SLOT(lataus(QString,int)));
     QDir().mkpath(m_kansio);
     siivoa();
     connect(&m_tls, SIGNAL(valmis(QString,int,QString,QString,QString,int,QString)), this, SLOT(saapui(QString,int)));
@@ -82,13 +84,74 @@ void Kuvahaku::seuraava()
     if (!m_nyt.isEmpty() || m_jono.isEmpty())
         return;
     m_nyt = m_jono.takeLast();
-    const QUrl u = QUrl::fromEncoded(m_nyt.toUtf8());
-    const int alku = m_nyt.indexOf(QLatin1Char('/'), 8);
-    if (u.host().isEmpty() || alku < 0 || (u.port() != -1 && u.port() != 443)) {
+    if (!pyyda(&m_tls, m_nyt))
         saapui(m_nyt, 0);
+}
+
+bool Kuvahaku::pyyda(TlsHaku *t, const QString &osoite)
+{
+    const QUrl u = QUrl::fromEncoded(osoite.toUtf8());
+    const int alku = osoite.indexOf(QLatin1Char('/'), 8);
+    if (!osoite.startsWith(QString::fromLatin1("https://")) || u.host().isEmpty() || alku < 0
+        || (u.port() != -1 && u.port() != 443))
+        return false;
+    t->hae(osoite, u.host(), QString::fromLatin1(osoite.mid(alku).toUtf8().toPercentEncoding("/?&=%+:;,@!$'()*~")));
+    return true;
+}
+
+void Kuvahaku::tallenna(const QString &osoite, const QString &esikatselu)
+{
+    if (m_tallentaa)
+        return;
+    m_tallentaa = true;
+    m_esikatselu = esikatselu;
+    if (!pyyda(&m_lataus, osoite))
+        lataus(osoite, 0);
+}
+
+void Kuvahaku::lataus(const QString &, int http)
+{
+    const QByteArray d = m_lataus.viimeRunko();
+    if (http == 200) {
+        if (d.startsWith("\xff\xd8\xff") || d.startsWith("\x89PNG") || d.startsWith("GIF8")) {
+            kirjoita(d, false);
+            return;
+        }
+        const QByteArray m = muunna(d); // WebP galleriaan sopivaksi
+        if (!m.isEmpty()) {
+            kirjoita(m, false);
+            return;
+        }
+    }
+    QFile f(polku(m_esikatselu));
+    const QByteArray pieni = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    if (!pieni.isEmpty()) {
+        kirjoita(pieni, true);
         return;
     }
-    m_tls.hae(m_nyt, u.host(), QString::fromLatin1(m_nyt.mid(alku).toUtf8().toPercentEncoding("/?&=%+:;,@!$'()*~")));
+    m_tallentaa = false;
+    emit tallennettu(false, QString::fromUtf8("Kuvaa ei saatu ladattua."));
+}
+
+void Kuvahaku::kirjoita(const QByteArray &d, bool pieni)
+{
+    m_tallentaa = false;
+    QString k = m_galleria;
+    if (k.isEmpty())
+        k = QString::fromLatin1(QDir(QString::fromLatin1("E:/")).exists() ? "E:/Images/E7don" : "C:/Data/Images/E7don");
+    QDir().mkpath(k);
+    const QString paate = QString::fromLatin1(d.startsWith("\x89PNG") ? ".png" : d.startsWith("GIF8") ? ".gif" : ".jpg");
+    const QString alku = k + QDateTime::currentDateTime().toString(QString::fromLatin1("/'E7don-'yyyyMMdd-hhmmss"));
+    QString nimi = alku + paate;
+    for (int i = 2; QFile::exists(nimi); ++i)
+        nimi = alku + QString::fromLatin1("-%1").arg(i) + paate;
+    QFile f(nimi);
+    bool ok = f.open(QIODevice::WriteOnly) && f.write(d) == d.size() && f.flush();
+    f.close();
+    if (!ok)
+        f.remove();
+    emit tallennettu(ok, ok ? QString::fromUtf8(pieni ? "Tallennettiin pienempi versio: " : "Kuva tallennettiin: ") + nimi
+                            : QString::fromUtf8("Tallennus ei onnistunut. Onko muisti täynnä?"));
 }
 
 void Kuvahaku::saapui(const QString &osoite, int http)

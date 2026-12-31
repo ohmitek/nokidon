@@ -30,6 +30,7 @@ public:
     Q_INVOKABLE void peru(); // hylkaa kesken olevan haun ilman signaalia
     Q_INVOKABLE QString satunnainen();
     QByteArray viimeRunko() const { return m_runko; } // kuvia varten, voimassa valmis-signaalin ajan
+    void asetaEnimmaiskoko(int tavua) { m_enintaan = tavua; }
     int kattelyja() const { return m_kattelyja; }
     Q_INVOKABLE void poista(const QString &tunnus, const QString &palvelin, const QString &polku, const QString &avain);
     // Viimeisen vastauksen Link-otsake (seuraavan sivun osoite).
@@ -78,6 +79,7 @@ private:
     bool m_auki;          // edellisen haun yhteys on yha kaytettavissa
     bool m_uudelleen;     // tama haku kayttaa vanhaa yhteytta
     int m_kattelyja;
+    int m_enintaan;
     int m_lahetetty;
 #ifdef Q_OS_SYMBIAN
     QNetworkSession *m_istunto;

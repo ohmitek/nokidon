@@ -194,7 +194,7 @@ function rivi(s) {
     for (i = 0; i < j.media_attachments.length; ++i) {
         var m = j.media_attachments[i], pieni = m.meta && m.meta.small ? m.meta.small : {};
         if (m.preview_url && (m.type == "image" || m.type == "gifv" || m.type == "video")) {
-            kuvat.push({ osoite: m.preview_url, teksti: apu.siivoa(m.description || ""),
+            kuvat.push({ osoite: m.preview_url, teksti: apu.siivoa(m.description || ""), iso: m.type == "image" ? m.url || m.preview_url : "",
                          suhde: pieni.width && pieni.height ? pieni.width / pieni.height : 1.6, video: m.type != "image" });
             continue;
         }
@@ -202,7 +202,12 @@ function rivi(s) {
                    + (m.description ? ": " + m.description : "") + "]");
     }
     for (i = 0; i < j.mentions.length; ++i) maininnat.push(j.mentions[i].acct);
-    return { rivi: s.id, tunnus: j.id, tehostaja: s.reblog ? apu.siivoa(nimi(s.account)) + " tehosti" : "",
+    var kortti = "", linkit = apu.linkit(j.content);
+    if (j.card && j.card.title && /^https?:\/\/[^ \n]+$/i.test(j.card.url)) {
+        kortti = JSON.stringify({ osoite: j.card.url, otsikko: apu.siivoa(j.card.title), kuva: kuvat.length ? "" : j.card.image || "" });
+        linkit = linkit.split("\n").filter(function(o) { return o != j.card.url; }).join("\n");
+    }
+    return { rivi: s.id, tunnus: j.id, kortti: kortti, linkit: linkit, tehostaja: s.reblog ? apu.siivoa(nimi(s.account)) + " tehosti" : "",
              nimi: apu.siivoa(nimi(j.account)), tili: "@" + j.account.acct, tiliId: j.account.id, aika: aika(j.created_at),
              hymiolista: hymiot(j.emojis, j.account.emojis), tehostajanHymiot: s.reblog ? hymiot(s.account.emojis) : "",
              kysely: j.poll ? kyselytiedot(j.poll) : "", kyselyId: j.poll ? j.poll.id : "",

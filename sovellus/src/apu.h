@@ -17,6 +17,8 @@ public:
     Q_INVOKABLE void avaaSelain(const QString &osoite) const;
     Q_INVOKABLE QString tuoKirjautuminen() const;
     Q_INVOKABLE static QString teksti(const QString &html);
+    // Julkaisun linkkien osoitteet riveittain, ilman mainintoja ja aihetunnisteita.
+    Q_INVOKABLE static QString linkit(const QString &html);
     // Poistaa nakymattomat merkit ja muuttaa koristekirjaimet tavallisiksi.
     Q_INVOKABLE static QString siivoa(const QString &t);
     // HTML, jossa emojit ovat kuvina. Tyhja, jos tekstissa ei ole emojeja.

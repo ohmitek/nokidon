@@ -42,9 +42,9 @@ Rectangle {
     function avaa(tunnus) { L.avaa(tunnus); }
     function tilit(tunnus, luettelo) { L.tilit(tunnus, luettelo); }
     function toimi(tunnus, teko) { L.toimi(tunnus, teko); }
-    function naytaKuva(osoite, teksti) {
+    function naytaKuva(osoite, teksti, iso) {
         if (tyossa) return;
-        kuvasivu.paluu = sivu; isokuva.osoite = osoite; kuvateksti.raaka = teksti; sivu = "kuva";
+        kuvasivu.paluu = sivu; kuvasivu.iso = iso; ilmoitus = ""; isokuva.osoite = osoite; kuvateksti.raaka = teksti; sivu = "kuva";
     }
     function avaaProfiili(tunnus) { L.avaaProfiili(tunnus); }
     function avaaAihe(aihe) { L.haeAikajana(aihe, ""); }
@@ -56,6 +56,7 @@ Rectangle {
     Keys.onPressed: {
         var l = sivu == "koti" ? aikajana : sivu == "ketju" ? keskustelu : sivu == "tilit" ? tilinakyma : sivu == "ilmoitukset" ? ilmoituslista : sivu == "profiili" ? profiilinakyma : sivu == "haku" ? hakulista : null;
         if ((sivu == "kuva" || sivu == "valitse") && event.key == Qt.Key_Backspace) { L.takaisin(); event.accepted = true; }
+        if (sivu == "kuva" && event.key == Qt.Key_S) { kuvasivu.tallenna(); event.accepted = true; }
         if (!l) return;
         if (event.key == Qt.Key_Down || event.key == Qt.Key_Space) vierita(l, 200);
         else if (event.key == Qt.Key_Up) vierita(l, -200);
@@ -91,7 +92,8 @@ Rectangle {
                 for (var i = 0; i < children.length; ++i) if (children[i].visible) l += children[i].width + 6;
                 return Math.max(0, l - 6);
             }
-            Nappi { tiivis: pysty; teksti: "Takaisin"; visible: voiPalata; kaytossa: !(tyossa && (sivu == "kirjoita" || sivu == "liite")); onPainettu: L.takaisin() }
+            Nappi { tiivis: pysty; teksti: "Tallenna"; korostettu: true; visible: sivu == "kuva" && kuvasivu.iso != ""; kaytossa: !kuvasivu.tallentaa; onPainettu: kuvasivu.tallenna() }
+            Nappi { tiivis: pysty; teksti: "Takaisin"; visible: voiPalata || sivu == "kuva"; kaytossa: !(tyossa && (sivu == "kirjoita" || sivu == "liite")); onPainettu: L.takaisin() }
             Nappi { tiivis: pysty; teksti: lukematta ? "Ilmoitukset " + (lukematta > 99 ? "99+" : lukematta) : "Ilmoitukset"; korostettu: lukematta > 0; visible: sivu == "koti" && !voiPalata; kaytossa: !tyossa; onPainettu: L.haeIlmoitukset("") }
             Nappi { tiivis: pysty; teksti: "Kirjoita"; visible: sivu == "koti" && !voiPalata; kaytossa: !tyossa; onPainettu: L.kirjoita(null) }
             Nappi { tiivis: pysty; teksti: "Päivitä"; korostettu: true; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.haeKoti("") }
@@ -277,6 +279,10 @@ Rectangle {
     Item {
         id: kuvasivu
         property string paluu: "koti"
+        property string iso: "" // tyhja = video, jota ei voi tallentaa
+        property bool tallentaa: false
+        function tallenna() { if (iso == "" || tallentaa) return; tallentaa = true; ilmoitus = "Tallennetaan kuvaa..."; kuvahaku.tallenna(iso, isokuva.osoite); }
+        Connections { target: kuvahaku; onTallennettu: { kuvasivu.tallentaa = false; if (sivu == "kuva") ilmoitus = viesti; } }
         visible: sivu == "kuva"
         anchors { top: tila.bottom; bottom: parent.bottom; left: parent.left; right: parent.right }
         Kuva { id: isokuva; tayta: false; color: "black"; nayta: kuvasivu.visible; anchors { top: parent.top; left: parent.left; right: parent.right; bottom: kuvatekstitausta.top } }

@@ -49,7 +49,7 @@ extern "C" mbedtls_ms_time_t mbedtls_ms_time(void)
 TlsHaku::TlsHaku(QObject *parent)
     : QObject(parent), m_alustus(0), m_juuria(0), m_kaynnissa(false), m_tls(false),
       m_katelty(false), m_luota(true), m_auki(false),
-      m_uudelleen(false), m_kattelyja(0), m_lahetetty(0)
+      m_uudelleen(false), m_kattelyja(0), m_enintaan(kEnintaan), m_lahetetty(0)
 #ifdef Q_OS_SYMBIAN
     , m_istunto(0)
 #endif
@@ -125,7 +125,7 @@ static QByteArray siisti(const QString &t)
 static QByteArray otsakkeet(const char *metodi, const QString &palvelin, const QString &polku)
 {
     return QByteArray(metodi) + ' ' + siisti(polku) + " HTTP/1.1\r\nHost: " + siisti(palvelin)
-         + "\r\nUser-Agent: E7don/0.8\r\nAccept: application/json\r\nConnection: keep-alive\r\n";
+         + "\r\nUser-Agent: E7don/0.9\r\nAccept: application/json\r\nConnection: keep-alive\r\n";
 }
 
 void TlsHaku::hae(const QString &tunnus, const QString &palvelin, const QString &polku, const QString &avain)
@@ -358,9 +358,11 @@ void TlsHaku::jatka()
             lopeta(0, r ? virheteksti(r) : QString::fromLatin1("Yhteys katkesi"));
             return;
         }
-        if (r > 0)
+        if (r > 0) {
             m_data.append(reinterpret_cast<const char *>(b), r);
-        if (m_data.size() > kEnintaan) {
+            m_ajastin.start(45000); // aika loppuu vain, jos dataa ei tule
+        }
+        if (m_data.size() > m_enintaan) {
             lopeta(0, QString::fromLatin1("Vastaus on liian suuri"));
             return;
         }
@@ -420,7 +422,7 @@ bool TlsHaku::pura(bool suljettu, int *http, QByteArray *runko, QString *virhe, 
                 break;
             bool ok = false;
             const int n = m_data.mid(p, r - p).split(';').at(0).trimmed().toInt(&ok, 16);
-            if (!ok || n < 0 || n > kEnintaan) {
+            if (!ok || n < 0 || n > m_enintaan) {
                 *virhe = QString::fromLatin1("Virheellinen HTTP-vastaus");
                 return true;
             }

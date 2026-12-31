@@ -39,6 +39,17 @@ public:
         else if (t == "tili") vastaa(t, 200, "{\"acct\":\"mina\"}");
         else if (t == "julkaisu") vastaa(t, 200, json(julkaisu(0)));
         else if (t == "ketju") vastaa(t, 200, json(QJsonObject{{"ancestors", QJsonArray{julkaisu(1)}}, {"descendants", QJsonArray{julkaisu(2), julkaisu(3)}}}));
+        else if (t == "luku") vastaa(t, 200, "{\"count\":3}");
+        else if (t.startsWith("ilmoitu")) {
+            QJsonArray l;
+            const char *lajit[] = {"favourite", "mention", "follow", "poll", "outo"};
+            for (int i = 0; i < 5; ++i) {
+                QJsonObject n{{"id", QString::number(900 - i)}, {"type", lajit[i]}, {"created_at", "2026-12-31T08:00:00.000Z"}, {"account", julkaisu(i)["account"]}};
+                if (i != 2 && i != 4) n["status"] = julkaisu(i);
+                l.append(n);
+            }
+            vastaa(t, 200, QString::fromUtf8(QJsonDocument(l).toJson()));
+        }
         else if (t == "tilit") vastaa(t, 200, QString::fromUtf8("[{\"display_name\":\"Matti \xF0\x9F\x98\x80\",\"username\":\"m\",\"acct\":\"m@x.fi\"}]"));
         else vastaa(t, 200, aikajana);
     }
@@ -71,7 +82,7 @@ int main(int c, char **v)
     if (c != 4) return 2;
     QTemporaryDir k;
     Apu apu(k.path() + "/a.ini");
-    ValeTls tls;
+    ValeTls tls, tausta;
     QFile f(v[2]); f.open(QIODevice::ReadOnly); tls.aikajana = QString::fromUtf8(f.readAll());
     Kuuntelija kuuntelija;
     Kuvahaku kuvahaku(k.path() + "/kuvat");
@@ -87,6 +98,7 @@ int main(int c, char **v)
     n.rootContext()->setContextProperty("apu", &apu);
     n.rootContext()->setContextProperty("kuvahaku", &kuvahaku);
     n.rootContext()->setContextProperty("tls", &tls);
+    n.rootContext()->setContextProperty("tausta", &tausta);
     n.setResizeMode(QQuickView::SizeRootObjectToView);
     n.resize(640, 360);
     n.setSource(QUrl::fromLocalFile(QString(v[1]) + "/main.qml"));
@@ -151,6 +163,14 @@ int main(int c, char **v)
     tarkista(sivu() == "ketju" && js("L.polku.length").toInt() == 1 && js("syotto.text").toString().isEmpty(), "vastaus julkaistaan");
     tarkista(tls.viimeLomake.contains("in_reply_to_id=") && tls.viimeLomake.contains("Hei%20%26%20moi%20%C3%A4") && tls.viimeKerta == "abc123", "vastauksen tiedot");
     js("L.takaisin()"); tarkista(sivu() == "koti", "takaisin aikajanalle");
+    tarkista(r->property("lukematta").toInt() == 3, "lukemattomat nakyvat"); kuva("11-koti");
+    js("L.haeIlmoitukset('')"); odota(1500);
+    tarkista(sivu() == "ilmoitukset" && js("ilmoitukset.count").toInt() == 5 && js("ilmoitukset.get(3).otsikko").toString() == QString::fromUtf8("Kysely päättyi"), "ilmoitukset nakyvat"); kuva("12-ilmoitukset");
+    tarkista(r->property("lukematta").toInt() == 0 && tausta.viimeLomake == "notifications%5Blast_read_id%5D=900", "ilmoitukset merkitaan luetuiksi");
+    js("L.haeIlmoitukset(ilmoitukset.get(4).rivi)"); odota(); tarkista(js("ilmoitukset.count").toInt() == 10 && tls.viimePolku.contains("max_id=896"), "vanhemmat ilmoitukset");
+    js("juuri.avaa(ilmoitukset.get(0).julkaisu)"); odota(300); tarkista(sivu() == "ketju", "ilmoituksesta keskusteluun");
+    js("L.takaisin()"); tarkista(sivu() == "ilmoitukset", "takaisin ilmoituksiin");
+    js("L.takaisin()"); tarkista(sivu() == "koti", "ilmoituksista aikajanalle");
     js("L.kirjoita(null)"); js("L.julkaise('  ')"); tarkista(sivu() == "kirjoita" && !r->property("tyossa").toBool(), "tyhjaa ei julkaista");
     js("L.takaisin()");
     tls.vanhentunut = true; js("L.haeKoti('')"); odota();

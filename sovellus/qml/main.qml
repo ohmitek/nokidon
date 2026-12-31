@@ -10,6 +10,7 @@ Rectangle {
     property string ilmoitus: ""
     property bool tyossa: false
     property bool loppu: false
+    property int lukematta: 0
     property string paluuosoite: "" // selain palauttaa koodin tahan
     property alias lista: aikajana
 
@@ -17,7 +18,10 @@ Rectangle {
     Component.onCompleted: L.aloita()
     Connections { target: tls; onValmis: L.valmis(tunnus, http, virhe, varmenneVirhe, runko) }
     Connections { target: kuuntelija; onKoodi: if (sivu == "koodi" && !tyossa) L.annaKoodi(koodi) }
+    Connections { target: tausta; onValmis: L.taustaValmis(tunnus, http, runko) }
+    Timer { interval: 180000; repeat: true; running: sivu != "alku" && sivu != "koodi"; onTriggered: L.haeLuku() }
     ListModel { id: julkaisut }
+    ListModel { id: ilmoitukset }
     ListModel { id: ketju }
     ListModel { id: tililuettelo }
 
@@ -31,13 +35,15 @@ Rectangle {
     function vastaa(i) { L.kirjoita(ketju.get(i)); }
 
     Keys.onPressed: {
-        var l = sivu == "koti" ? aikajana : sivu == "ketju" ? keskustelu : sivu == "tilit" ? tilinakyma : null;
+        var l = sivu == "koti" ? aikajana : sivu == "ketju" ? keskustelu : sivu == "tilit" ? tilinakyma : sivu == "ilmoitukset" ? ilmoituslista : null;
         if (sivu == "kuva" && event.key == Qt.Key_Backspace) { L.takaisin(); event.accepted = true; }
         if (!l) return;
         if (event.key == Qt.Key_Down || event.key == Qt.Key_Space) vierita(l, 200);
         else if (event.key == Qt.Key_Up) vierita(l, -200);
         else if (event.key == Qt.Key_Backspace && sivu != "koti") L.takaisin();
         else if (event.key == Qt.Key_R && sivu == "koti" && !tyossa) L.haeKoti("");
+        else if (event.key == Qt.Key_R && sivu == "ilmoitukset" && !tyossa) L.haeIlmoitukset("");
+        else if (event.key == Qt.Key_I && sivu == "koti" && !tyossa) L.haeIlmoitukset("");
         else if (event.key == Qt.Key_N && sivu == "koti" && !tyossa) L.kirjoita(null);
         else return;
         event.accepted = true;
@@ -47,15 +53,16 @@ Rectangle {
     Rectangle {
         id: palkki
         width: parent.width; height: 56; color: "#23232f"; z: 2
-        Text { anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter } text: "E7don"; color: "white"; font.pixelSize: 24 }
+        Text { anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter } text: sivu == "ilmoitukset" ? "Ilmoitukset" : "E7don"; color: "white"; font.pixelSize: 24 }
         Row {
             anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
             spacing: 6
-            Nappi { teksti: "Takaisin"; visible: sivu == "ketju" || sivu == "tilit" || sivu == "kirjoita" || sivu == "kuva"; kaytossa: !(tyossa && sivu == "kirjoita"); onPainettu: L.takaisin() }
+            Nappi { teksti: "Takaisin"; visible: sivu == "ketju" || sivu == "tilit" || sivu == "kirjoita" || sivu == "kuva" || sivu == "ilmoitukset"; kaytossa: !(tyossa && sivu == "kirjoita"); onPainettu: L.takaisin() }
+            Nappi { teksti: lukematta ? "Ilmoitukset " + (lukematta > 99 ? "99+" : lukematta) : "Ilmoitukset"; korostettu: lukematta > 0; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.haeIlmoitukset("") }
             Nappi { teksti: "Kirjoita"; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.kirjoita(null) }
             Nappi { teksti: "Päivitä"; korostettu: true; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.haeKoti("") }
-            Nappi { teksti: "Kirjaudu ulos"; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: vahvistus.visible = true }
-            Nappi { teksti: "Sulje"; onPainettu: Qt.quit() }
+            Nappi { teksti: "Valikko"; visible: sivu == "koti"; onPainettu: valikko.visible = true }
+            Nappi { teksti: "Sulje"; visible: sivu == "alku" || sivu == "koodi"; onPainettu: Qt.quit() }
         }
     }
 
@@ -130,6 +137,19 @@ Rectangle {
         }
     }
 
+    ListView {
+        id: ilmoituslista
+        property bool loppu: false
+        visible: sivu == "ilmoitukset"
+        anchors { top: tila.bottom; bottom: parent.bottom; left: parent.left; right: parent.right }
+        clip: true; model: ilmoitukset; cacheBuffer: 400
+        delegate: Ilmoitus { }
+        footer: Item {
+            width: ilmoituslista.width; height: ilmoitukset.count && !ilmoituslista.loppu ? 70 : 0
+            Nappi { anchors.centerIn: parent; visible: parent.height > 0; teksti: "Näytä vanhempia"; kaytossa: !tyossa; onPainettu: L.haeIlmoitukset(ilmoitukset.get(ilmoitukset.count - 1).rivi) }
+        }
+    }
+
     Item {
         id: kuvasivu
         property string paluu: "koti"
@@ -189,6 +209,18 @@ Rectangle {
             Nappi { teksti: "Julkaise"; korostettu: true; kaytossa: !tyossa; onPainettu: L.julkaise(syotto.text) }
             Nappi { teksti: "Näkyy: " + (editori.nakyvyys == "public" ? "kaikille" : editori.nakyvyys == "unlisted" ? "kaikille, ei listoilla" : editori.nakyvyys == "private" ? "seuraajille" : "vain mainituille"); kaytossa: !tyossa; onPainettu: editori.vaihda() }
             Text { height: 48; verticalAlignment: Text.AlignVCenter; text: syotto.text.length; color: "#9a9ab8"; font.pixelSize: 16 }
+        }
+    }
+
+    Rectangle {
+        id: valikko
+        visible: false; anchors.fill: parent; color: "#dd000000"; z: 3
+        MouseArea { anchors.fill: parent; onClicked: valikko.visible = false }
+        Column {
+            anchors.centerIn: parent; spacing: 14
+            Nappi { width: 260; teksti: "Sulje sovellus"; onPainettu: Qt.quit() }
+            Nappi { width: 260; teksti: "Kirjaudu ulos"; kaytossa: !tyossa; onPainettu: { valikko.visible = false; vahvistus.visible = true; } }
+            Nappi { width: 260; teksti: "Peruuta"; onPainettu: valikko.visible = false }
         }
     }
 

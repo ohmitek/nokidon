@@ -12,8 +12,8 @@ Mastodon-sovellus Nokia E7:lle (Symbian Belle, Reborn).
 
 ## Toiminta
 
-Kotiaikajana, kuvat, keskustelut, julkaiseminen, vastaukset, tykkäykset ja tehostukset.
+Kotiaikajana, kuvat, ilmoitukset, keskustelut, julkaiseminen, vastaukset, tykkäykset ja tehostukset.
 
-Näppäimet: ylös/alas vierittää, R päivittää, N kirjoittaa, askelpalautin palaa.
+Näppäimet: ylös/alas vierittää, R päivittää, N kirjoittaa, I avaa ilmoitukset, askelpalautin palaa.
 
 Emojit: [Twemoji](https://github.com/jdecked/twemoji), CC-BY 4.0.

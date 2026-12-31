@@ -18,3 +18,5 @@ Timelines, images, notifications, conversations, profiles, search, polls, bookma
 Keys: up/down scroll, R refreshes, N writes a post, I opens notifications, H searches, S saves the open image, Backspace goes back.
 
 Emojis: [Twemoji](https://github.com/jdecked/twemoji), CC-BY 4.0.
+
+Root certificates: [Mozilla CA list](https://wiki.mozilla.org/CA), [MPL 2.0](https://www.mozilla.org/MPL/2.0/), made with `roots.py`.

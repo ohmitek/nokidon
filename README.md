@@ -21,4 +21,4 @@ Emojis: [Twemoji](https://github.com/jdecked/twemoji), CC-BY 4.0.
 
 Root certificates: [Mozilla CA list](https://wiki.mozilla.org/CA), [MPL 2.0](https://www.mozilla.org/MPL/2.0/), made with `roots.py`.
 
-<img src="docs/nokidon.jpg" width="320" alt="Nokidon on a Nokia E7">
+<img src="docs/nokidon-e7.jpg" width="320" alt="Nokidon on a Nokia E7">

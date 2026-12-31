@@ -11,6 +11,7 @@ Rectangle {
     property bool tyossa: false
     property bool loppu: false
     property int lukematta: 0
+    property bool pysty: width < height
     property string paluuosoite: "" // selain palauttaa koodin tahan
     property alias lista: aikajana
 
@@ -52,17 +53,26 @@ Rectangle {
 
     Rectangle {
         id: palkki
-        width: parent.width; height: 56; color: "#23232f"; z: 2
-        Text { anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter } text: sivu == "ilmoitukset" ? "Ilmoitukset" : "E7don"; color: "white"; font.pixelSize: 24 }
-        Row {
+        width: parent.width; height: Math.max(56, napit.height + 8); color: "#23232f"; z: 2
+        Text { visible: !napit.koko; anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter } text: sivu == "ilmoitukset" ? "Ilmoitukset" : "E7don"; color: "white"; font.pixelSize: 24 }
+        // Pystyasennossa napit vievat koko leveyden ja rivittyvat tarvittaessa.
+        Flow {
+            id: napit
+            property bool koko: pysty && sivu == "koti"
             anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
-            spacing: 6
-            Nappi { teksti: "Takaisin"; visible: sivu == "ketju" || sivu == "tilit" || sivu == "kirjoita" || sivu == "kuva" || sivu == "ilmoitukset"; kaytossa: !(tyossa && sivu == "kirjoita"); onPainettu: L.takaisin() }
-            Nappi { teksti: lukematta ? "Ilmoitukset " + (lukematta > 99 ? "99+" : lukematta) : "Ilmoitukset"; korostettu: lukematta > 0; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.haeIlmoitukset("") }
-            Nappi { teksti: "Kirjoita"; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.kirjoita(null) }
-            Nappi { teksti: "Päivitä"; korostettu: true; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.haeKoti("") }
-            Nappi { teksti: "Valikko"; visible: sivu == "koti"; onPainettu: valikko.visible = true }
-            Nappi { teksti: "Sulje"; visible: sivu == "alku" || sivu == "koodi"; onPainettu: Qt.quit() }
+            width: koko ? parent.width - 8 : Math.min(parent.width - 8, rivinLeveys())
+            spacing: koko ? 4 : 6
+            function rivinLeveys() {
+                var l = 0;
+                for (var i = 0; i < children.length; ++i) if (children[i].visible) l += children[i].width + 6;
+                return Math.max(0, l - 6);
+            }
+            Nappi { tiivis: pysty; teksti: "Takaisin"; visible: sivu == "ketju" || sivu == "tilit" || sivu == "kirjoita" || sivu == "kuva" || sivu == "ilmoitukset"; kaytossa: !(tyossa && sivu == "kirjoita"); onPainettu: L.takaisin() }
+            Nappi { tiivis: pysty; teksti: lukematta ? "Ilmoitukset " + (lukematta > 99 ? "99+" : lukematta) : "Ilmoitukset"; korostettu: lukematta > 0; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.haeIlmoitukset("") }
+            Nappi { tiivis: pysty; teksti: "Kirjoita"; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.kirjoita(null) }
+            Nappi { tiivis: pysty; teksti: "Päivitä"; korostettu: true; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.haeKoti("") }
+            Nappi { tiivis: pysty; teksti: "Valikko"; visible: sivu == "koti"; onPainettu: valikko.visible = true }
+            Nappi { tiivis: pysty; teksti: "Sulje"; visible: sivu == "alku" || sivu == "koodi"; onPainettu: Qt.quit() }
         }
     }
 
@@ -80,8 +90,8 @@ Rectangle {
         spacing: 12
         Text { text: "Mastodon-palvelin"; color: "white"; font.pixelSize: 20 }
         Kentta { id: palvelin; width: parent.width; teksti: "mementomori.social"; onHyvaksytty: if (!tyossa) L.kirjaudu(teksti) }
-        Row {
-            spacing: 10
+        Flow {
+            width: parent.width; spacing: 10
             Nappi { teksti: "Kirjaudu"; korostettu: true; kaytossa: !tyossa; onPainettu: L.kirjaudu(palvelin.teksti) }
             Nappi { teksti: "Tuo tiedostosta"; kaytossa: !tyossa; onPainettu: L.tuo() }
         }
@@ -93,8 +103,8 @@ Rectangle {
         spacing: 12
         Text { width: parent.width; wrapMode: Text.Wrap; color: "white"; font.pixelSize: 18; text: "Avaa selain ja hyväksy E7don. Kirjautuminen jatkuu itsestään. Jos se ei onnistu, valitse Näytä koodi ja kirjoita koodi tähän." }
         Kentta { id: koodi; width: parent.width; onHyvaksytty: if (!tyossa) L.annaKoodi(teksti) }
-        Row {
-            spacing: 10
+        Flow {
+            width: parent.width; spacing: 10
             Nappi { id: selainnappi; teksti: "Avaa selain"; kaytossa: !tyossa; korostettu: true; visible: paluuosoite != ""; onPainettu: apu.avaaSelain(L.valtuutus(paluuosoite)) }
             Nappi { teksti: "Näytä koodi"; kaytossa: !tyossa; onPainettu: apu.avaaSelain(L.valtuutus(L.OSOITE)) }
             Nappi { teksti: "Valmis"; kaytossa: !tyossa; onPainettu: L.annaKoodi(koodi.teksti) }
@@ -202,12 +212,12 @@ Rectangle {
                 }
             }
         }
-        Row {
+        Flow {
             id: alarivi
-            anchors { bottom: parent.bottom; left: parent.left }
+            anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
             spacing: 10
-            Nappi { teksti: "Julkaise"; korostettu: true; kaytossa: !tyossa; onPainettu: L.julkaise(syotto.text) }
-            Nappi { teksti: "Näkyy: " + (editori.nakyvyys == "public" ? "kaikille" : editori.nakyvyys == "unlisted" ? "kaikille, ei listoilla" : editori.nakyvyys == "private" ? "seuraajille" : "vain mainituille"); kaytossa: !tyossa; onPainettu: editori.vaihda() }
+            Nappi { tiivis: pysty; teksti: "Julkaise"; korostettu: true; kaytossa: !tyossa; onPainettu: L.julkaise(syotto.text) }
+            Nappi { tiivis: pysty; teksti: "Näkyy: " + (editori.nakyvyys == "public" ? "kaikille" : editori.nakyvyys == "unlisted" ? "kaikille, ei listoilla" : editori.nakyvyys == "private" ? "seuraajille" : "vain mainituille"); kaytossa: !tyossa; onPainettu: editori.vaihda() }
             Text { height: 48; verticalAlignment: Text.AlignVCenter; text: syotto.text.length; color: "#9a9ab8"; font.pixelSize: 16 }
         }
     }

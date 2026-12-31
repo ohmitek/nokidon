@@ -16,7 +16,11 @@ Item {
         Item {
             width: parent.width; height: 40
             Kuva { id: naamakuva; width: 40; height: 40; osoite: naama }
-            Teksti { id: kuka; anchors { left: naamakuva.right; leftMargin: 10; verticalCenter: parent.verticalCenter } raaka: nimi + "  " + tili; color: "#a9aaff"; font.pixelSize: 18; font.bold: true; width: parent.width - milloin.width - 60; clip: true }
+            Column {
+                anchors { left: naamakuva.right; leftMargin: 10; right: milloin.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                Teksti { raaka: pysty ? nimi : nimi + "  " + tili; color: "#a9aaff"; font.pixelSize: 18; font.bold: true; width: parent.width; clip: true }
+                Text { visible: pysty; text: tili; textFormat: Text.PlainText; color: "#9a9ab8"; font.pixelSize: 14; width: parent.width; elide: Text.ElideRight }
+            }
             Text { id: milloin; anchors.right: parent.right; text: aika; color: "#9a9ab8"; font.pixelSize: 15 }
         }
         Item {
@@ -34,7 +38,7 @@ Item {
                 Kuva {
                     property variant tiedot: julkaisu.kuvat[index]
                     height: julkaisu.kuvat.length > 1 ? 150 : Math.min(220, julkaisu.width / tiedot.suhde)
-                    width: julkaisu.kuvat.length > 1 ? 300 : Math.min(sisus.width, height * tiedot.suhde)
+                    width: julkaisu.kuvat.length > 1 ? Math.min(300, Math.floor((sisus.width - 6) / 2)) : Math.min(sisus.width, height * tiedot.suhde)
                     osoite: tiedot.osoite; nayta: julkaisu.esilla
                     Text { anchors.centerIn: parent; visible: parent.tila != Image.Ready; text: parent.vika ? "Kuvaa ei saatu" : "Ladataan..."; color: "#9a9ab8"; font.pixelSize: 15 }
                     Rectangle {
@@ -49,12 +53,12 @@ Item {
         Text { text: vastauksia + " vastausta   " + tehostuksia + " tehostusta" + (tehostettu ? " (sinäkin)" : "") + "   " + tykkayksia + " tykkäystä" + (tykatty ? " (sinäkin)" : ""); color: "#9a9ab8"; font.pixelSize: 14 }
         Flow {
             visible: julkaisu.avattu; width: parent.width; spacing: 6
-            Nappi { teksti: "Vastaa"; korostettu: true; kaytossa: !tyossa; onPainettu: juuri.vastaa(index) }
-            Nappi { teksti: tykatty ? "Poista tykkäys" : "Tykkää"; kaytossa: !tyossa; onPainettu: juuri.toimi(tunnus, tykatty ? "unfavourite" : "favourite") }
-            Nappi { teksti: tehostettu ? "Poista tehostus" : "Tehosta"; visible: nakyvyys == "public" || nakyvyys == "unlisted"; kaytossa: !tyossa; onPainettu: juuri.toimi(tunnus, tehostettu ? "unreblog" : "reblog") }
-            Nappi { teksti: "Tykkääjät"; visible: tykkayksia > 0; kaytossa: !tyossa; onPainettu: juuri.tilit(tunnus, "favourited_by") }
-            Nappi { teksti: "Tehostajat"; visible: tehostuksia > 0; kaytossa: !tyossa; onPainettu: juuri.tilit(tunnus, "reblogged_by") }
-            Nappi { teksti: "Avaa selaimessa"; visible: osoite != ""; onPainettu: apu.avaaSelain(osoite) }
+            Nappi { tiivis: pysty; teksti: "Vastaa"; korostettu: true; kaytossa: !tyossa; onPainettu: juuri.vastaa(index) }
+            Nappi { tiivis: pysty; teksti: tykatty ? "Poista tykkäys" : "Tykkää"; kaytossa: !tyossa; onPainettu: juuri.toimi(tunnus, tykatty ? "unfavourite" : "favourite") }
+            Nappi { tiivis: pysty; teksti: tehostettu ? "Poista tehostus" : "Tehosta"; visible: nakyvyys == "public" || nakyvyys == "unlisted"; kaytossa: !tyossa; onPainettu: juuri.toimi(tunnus, tehostettu ? "unreblog" : "reblog") }
+            Nappi { tiivis: pysty; teksti: "Tykkääjät"; visible: tykkayksia > 0; kaytossa: !tyossa; onPainettu: juuri.tilit(tunnus, "favourited_by") }
+            Nappi { tiivis: pysty; teksti: "Tehostajat"; visible: tehostuksia > 0; kaytossa: !tyossa; onPainettu: juuri.tilit(tunnus, "reblogged_by") }
+            Nappi { tiivis: pysty; teksti: "Avaa selaimessa"; visible: osoite != ""; onPainettu: apu.avaaSelain(osoite) }
         }
     }
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#33334a" }

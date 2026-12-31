@@ -12,6 +12,7 @@
 #include <QTemporaryDir>
 #include <QTimer>
 #include <cstdio>
+#include <functional>
 #include "apu.h"
 #include "kuuntelija.h"
 #include "kuvahaku.h"
@@ -106,14 +107,35 @@ int main(int c, char **v)
     QObject *r = n.rootObject();
     if (!r) return 1;
     auto js = [&](const QString &s) { return QQmlExpression(QQmlEngine::contextForObject(r), r, s).evaluate(); };
-    auto kuva = [&](const char *t) {
+    auto kaappaa = [&](const QString &t) {
         // grabWindow() ei toimi offscreen-alustalla ilman OpenGL:aa.
         QSharedPointer<QQuickItemGrabResult> g = n.rootObject()->grabToImage();
         QEventLoop l;
         if (g) QObject::connect(g.data(), &QQuickItemGrabResult::ready, &l, &QEventLoop::quit);
         QTimer::singleShot(3000, &l, &QEventLoop::quit);
         l.exec();
-        tarkista(g && g->saveToFile(QString(v[3]) + "/" + t + ".png"), t);
+        tarkista(g && g->saveToFile(QString(v[3]) + "/" + t + ".png"), qPrintable(t));
+    };
+    // Mikaan nakyva nappi ei saa menna reunan yli eika toisen napin paalle samassa rivissa.
+    std::function<bool(QQuickItem *)> mahtuu = [&](QQuickItem *i) {
+        if (!i->isVisible()) return true;
+        if (QString(i->metaObject()->className()).startsWith("Nappi_")) {
+            const QRectF a = i->mapRectToItem(n.rootObject(), QRectF(0, 0, i->width(), i->height()));
+            if (a.left() < 0 || a.right() > n.rootObject()->width() + 0.5) {
+                printf("reunan yli: %s %g-%g\n", qPrintable(i->property("teksti").toString()), a.left(), a.right());
+                return false;
+            }
+        }
+        bool ok = true;
+        for (QQuickItem *l : i->childItems()) ok = mahtuu(l) && ok;
+        return ok;
+    };
+    auto kuva = [&](const char *t) {
+        kaappaa(t); tarkista(mahtuu(n.rootObject()), "napit mahtuvat vaakaan");
+        n.resize(360, 640); odota(250);
+        tarkista(r->property("pysty").toBool() && mahtuu(n.rootObject()), "napit mahtuvat pystyyn");
+        kaappaa(QString(t) + "-pysty");
+        n.resize(640, 360); odota(100);
     };
     auto sivu = [&] { return r->property("sivu").toString(); };
 

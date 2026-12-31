@@ -125,7 +125,7 @@ static QByteArray siisti(const QString &t)
 static QByteArray otsakkeet(const char *metodi, const QString &palvelin, const QString &polku)
 {
     return QByteArray(metodi) + ' ' + siisti(polku) + " HTTP/1.1\r\nHost: " + siisti(palvelin)
-         + "\r\nUser-Agent: E7don/0.7\r\nAccept: application/json\r\nConnection: keep-alive\r\n";
+         + "\r\nUser-Agent: E7don/0.8\r\nAccept: application/json\r\nConnection: keep-alive\r\n";
 }
 
 void TlsHaku::hae(const QString &tunnus, const QString &palvelin, const QString &polku, const QString &avain)
@@ -147,6 +147,11 @@ void TlsHaku::laheta(const QString &tunnus, const QString &palvelin, const QStri
         p += "Idempotency-Key: " + siisti(kertatunnus) + "\r\n";
     aloita(tunnus, palvelin, p + "Content-Type: application/x-www-form-urlencoded\r\nContent-Length: "
            + QByteArray::number(d.size()) + "\r\n\r\n" + d, true);
+}
+
+void TlsHaku::poista(const QString &tunnus, const QString &palvelin, const QString &polku, const QString &avain)
+{
+    aloita(tunnus, palvelin, otsakkeet("DELETE", palvelin, polku) + "Authorization: Bearer " + siisti(avain) + "\r\n\r\n", true);
 }
 
 bool TlsHaku::lahetaKuva(const QString &tunnus, const QString &palvelin, const QString &polku,
@@ -207,6 +212,7 @@ void TlsHaku::aloita(const QString &tunnus, const QString &palvelin, const QByte
     m_lahetetty = 0;
     m_data.clear();
     m_runko.clear();
+    m_linkki.clear();
     m_kello.start();
     m_ajastin.start(45000 + m_pyynto.size() / 5); // iso kuva saa lisaaikaa
     if (m_alustus) {
@@ -364,6 +370,10 @@ void TlsHaku::jatka()
             QString virhe;
             bool pysyy = false;
             if (pura(suljettu, &http, &runko, &virhe, &pysyy)) {
+                const QList<QByteArray> rivit = m_data.left(m_data.indexOf("\r\n\r\n")).split('\n');
+                for (int i = 1; i < rivit.size(); ++i)
+                    if (rivit.at(i).left(5).toLower() == "link:")
+                        m_linkki = QString::fromLatin1(rivit.at(i).mid(5).trimmed());
                 lopeta(http, virhe, QString(), runko, pysyy && !suljettu);
                 return;
             }

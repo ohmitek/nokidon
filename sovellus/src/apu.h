@@ -20,7 +20,8 @@ public:
     // Poistaa nakymattomat merkit ja muuttaa koristekirjaimet tavallisiksi.
     Q_INVOKABLE static QString siivoa(const QString &t);
     // HTML, jossa emojit ovat kuvina. Tyhja, jos tekstissa ei ole emojeja.
-    Q_INVOKABLE static QString emojit(const QString &t);
+    // hymiot: riveja "koodi tiedosto-osoite" palvelinten omille hymioille.
+    Q_INVOKABLE static QString emojit(const QString &t, const QString &hymiot = QString());
 private:
     QSettings m_asetukset;
 };

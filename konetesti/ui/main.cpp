@@ -33,6 +33,9 @@ public:
     QString viimeKerta;
     QJsonObject julkaisu(int i) const { return QJsonDocument::fromJson(aikajana.toUtf8()).array().at(i).toObject(); }
     static QString json(const QJsonObject &o) { return QString::fromUtf8(QJsonDocument(o).toJson()); }
+    QString poistettu;
+    Q_INVOKABLE QString linkki() { return viimePolku.contains("max_id") ? "" : "<https://x.fi/api/v1/bookmarks?limit=20&max_id=555>; rel=\"next\", <https://x.fi/api/v1/bookmarks?min_id=9>; rel=\"prev\""; }
+    Q_INVOKABLE void poista(const QString &t, const QString &, const QString &polku, const QString &) { poistettu = polku; vastaa(t, 200, json(julkaisu(0))); }
     Q_INVOKABLE void peru() {}
     Q_INVOKABLE QString satunnainen() { return "abc123"; }
     Q_INVOKABLE void hae(const QString &t, const QString &, const QString &polku, const QString &avain = QString())
@@ -69,9 +72,10 @@ public:
     {
         viimeLomake = lomake; viimePolku = polku; viimeAvain = avain; viimeKerta = kerta;
         QJsonObject o = julkaisu(0);
+        if (polku.endsWith("/bookmark")) o["bookmarked"] = true;
         if (polku.endsWith("/favourite")) { o["favourited"] = true; o["favourites_count"] = 7; }
         vastaa(t, 200, t == "sovellus" ? "{\"client_id\":\"ID\",\"client_secret\":\"SAL\"}"
-                     : t == "avain" ? "{\"access_token\":\"AVAIN\",\"scope\":\"read write:follows write:media\"}" : t == "seuraa" ? "{\"following\":true,\"followed_by\":true}" : t == "teko" || t == "julkaistu" ? json(o) : "{}");
+                     : t == "avain" ? "{\"access_token\":\"AVAIN\",\"scope\":\"read write:follows write:media write:bookmarks\"}" : t == "aani" ? "{\"id\":\"33\",\"voted\":true,\"own_votes\":[1],\"votes_count\":4,\"options\":[{\"title\":\"Joo\",\"votes_count\":1},{\"title\":\"Ei\",\"votes_count\":3}]}" : t == "seuraa" ? "{\"following\":true,\"followed_by\":true}" : t == "teko" || t == "julkaistu" ? json(o) : "{}");
     }
     QByteArray viimeKuva;
     Q_INVOKABLE bool lahetaKuva(const QString &t, const QString &, const QString &polku, const QString &tiedosto,
@@ -103,7 +107,17 @@ int main(int c, char **v)
     QTemporaryDir k;
     Apu apu(k.path() + "/a.ini");
     ValeTls tls, tausta;
-    QFile f(v[2]); f.open(QIODevice::ReadOnly); tls.aikajana = QString::fromUtf8(f.readAll());
+    QFile f(v[2]); f.open(QIODevice::ReadOnly); {
+        // Ensimmaiseen julkaisuun oma hymio ja kysely, ja se on "minun".
+        QJsonArray l = QJsonDocument::fromJson(f.readAll()).array();
+        QJsonObject o = l[0].toObject(), t = o["account"].toObject();
+        const QJsonArray h{QJsonObject{{"shortcode", "testi"}, {"static_url", l[1].toObject()["account"].toObject()["avatar_static"]}}};
+        o["content"] = "<p>Hymi\xC3\xB6 :testi: ja :outo: t\xC3\xA4ss\xC3\xA4</p>"; o["emojis"] = h; o["spoiler_text"] = ""; o["sensitive"] = false;
+        o["poll"] = QJsonObject{{"id", "33"}, {"expired", false}, {"voted", false}, {"multiple", false}, {"votes_count", 3},
+            {"options", QJsonArray{QJsonObject{{"title", "Joo"}, {"votes_count", 1}}, QJsonObject{{"title", "Ei"}, {"votes_count", 2}}}}};
+        t["acct"] = "mina"; o["account"] = t; l[0] = o;
+        tls.aikajana = QString::fromUtf8(QJsonDocument(l).toJson());
+    }
     Kuuntelija kuuntelija;
     Kuvahaku kuvahaku(k.path() + "/kuvat");
     int haettu = 0, epaonnistui = 0;
@@ -208,11 +222,17 @@ int main(int c, char **v)
     js("L.takaisin()"); tarkista(sivu() == "ketju", "kuvasta takaisin");
     js("juuri.toimi(julkaisut.get(0).tunnus,'favourite')"); odota();
     tarkista(js("ketju.get(1).tykatty && julkaisut.get(0).tykatty && ketju.get(1).tykkayksia == 7").toBool(), "tykkays paivittyy");
+    tarkista(js("ketju.get(1).kysely").toString().contains("\"auki\":true"), "kysely on auki"); kuva("21-kysely");
+    js("juuri.aanesta('33', ',1,')"); odota();
+    tarkista(tls.viimePolku == "/api/v1/polls/33/votes" && tls.viimeLomake == "choices%5B%5D=1" && js("JSON.parse(ketju.get(1).kysely).vaihtoehdot[1].osuus").toInt() == 75
+             && js("JSON.parse(julkaisut.get(0).kysely).auki").toBool() == false, "aanestaminen"); kuva("22-tulos");
+    js("juuri.kirjanmerkki(ketju.get(1).tunnus, true)"); odota(); tarkista(js("ketju.get(1).merkitty").toBool() && tls.viimePolku.endsWith("/bookmark"), "kirjanmerkki");
+    js("juuri.vastaa(0)"); tarkista(js("syotto.text").toString().startsWith("@"), "vastaus mainitsee kirjoittajan"); js("L.takaisin()");
     js("juuri.tilit('1','favourited_by')"); odota(); tarkista(sivu() == "tilit", "tykkaajat avautuvat"); kuva("8-tilit");
     js("L.takaisin()"); tarkista(sivu() == "ketju", "takaisin keskusteluun");
     js("juuri.vastaa(1)"); odota();
     const QString alku = js("syotto.text").toString();
-    tarkista(sivu() == "kirjoita" && alku.startsWith("@") && !alku.contains("@mina "), "vastaus mainitsee kirjoittajan");
+    tarkista(sivu() == "kirjoita" && !alku.contains("@mina "), "itsea ei mainita vastauksessa");
     js("syotto.text = syotto.text + 'Hei & moi ä'"); kuva("9-vastaus");
     js("L.julkaise(syotto.text)"); odota(500);
     tarkista(sivu() == "ketju" && js("L.pino.length").toInt() == 1 && js("syotto.text").toString().isEmpty(), "vastaus julkaistaan");
@@ -260,6 +280,19 @@ int main(int c, char **v)
     js("juuri.avaaAihe('#nokia')"); odota(); tarkista(sivu() == "koti" && tls.viimePolku.contains("tag/nokia?") && r->property("voiPalata").toBool(), "aihe avautuu"); kuva("20-aihe");
     js("L.takaisin()"); tarkista(sivu() == "haku", "aiheesta hakuun");
     js("L.takaisin()"); odota(); tarkista(sivu() == "koti" && r->property("aikajananLaji") == "home" && !r->property("voiPalata").toBool(), "hausta kotiaikajanalle");
+    // Kirjanmerkit, sisaltovaroitus ja poistaminen
+    js("L.haeAikajana('kirjanmerkit','',true)"); odota(); tarkista(tls.viimePolku == "/api/v1/bookmarks?limit=20" && !r->property("loppu").toBool(), "kirjanmerkit"); kuva("23-kirjanmerkit");
+    js("L.haeKoti('x')"); odota(); tarkista(tls.viimePolku.endsWith("&max_id=555") && r->property("loppu").toBool(), "kirjanmerkkien sivutus");
+    js("L.haeAikajana('home','',true)"); odota();
+    js("L.kirjoita(null); editori.varoitetaan = true; varoituskentta.teksti = 'Ruoka'; syotto.text = 'Hei'"); odota(); kuva("24-varoitus");
+    js("L.julkaise(syotto.text)"); odota(500); tarkista(tls.viimeLomake.contains("spoiler_text=Ruoka"), "sisaltovaroitus lahtee");
+    js("L.kirjoita(null)"); tarkista(!js("editori.varoitetaan").toBool() && js("varoituskentta.teksti").toString().isEmpty(), "varoitus nollautuu"); js("L.takaisin()");
+    js("juuri.avaa(julkaisut.get(0).tunnus)"); odota(300);
+    tarkista(js("ketju.get(1).oma && !ketju.get(0).oma").toBool(), "vain omat voi poistaa");
+    js("juuri.kysyPoisto(ketju.get(1).tunnus)"); kuva("25-poisto"); tarkista(tls.poistettu.isEmpty(), "poisto kysyy ensin"); js("vahvistus.visible = false");
+    const QString pois = js("ketju.get(1).tunnus").toString();
+    js("L.poistaJulkaisu(ketju.get(1).tunnus)"); odota(300);
+    tarkista(tls.poistettu == "/api/v1/statuses/" + pois && sivu() == "koti" && js("julkaisut.count").toInt() == maara - 1, "julkaisu poistuu");
     // Vanha kirjautuminen ilman uusia oikeuksia
     apu.tallenna("oikeudet", ""); js("L.kirjoita(null)"); js("L.valitseKuva()");
     tarkista(sivu() == "kirjoita" && r->property("ilmoitus").toString().contains("uuden kirjautumisen"), "vanha kirjautuminen ohjataan uusimaan");
@@ -271,6 +304,8 @@ int main(int c, char **v)
     const QString e = Apu::emojit(QString::fromUtf8("a<b \xF0\x9F\x91\x8D\xF0\x9F\x8F\xBD \xF0\x9F\x87\xAB\xF0\x9F\x87\xAE \xE2\x9D\xA4\xEF\xB8\x8F 1"));
     tarkista(e.contains("a&lt;b") && e.contains("1f44d.png") && e.contains("1f1eb-1f1ee.png") && e.contains("2764.png") && !e.contains("1f3fd") && e.endsWith(" 1"), "emojit kuviksi");
     tarkista(Apu::emojit("Tavallinen 123 #teksti \xC3\xA4").isEmpty(), "tavallinen teksti ennallaan");
+    const QString om = Apu::emojit(":a: <b> :c: 12:30:45", "a file:///x/1\nc https://paha.fi/x");
+    tarkista(om.startsWith("<img src=\"file:///x/1\"") && om.endsWith(" &lt;b&gt; :c: 12:30:45"), "omat hymiot kuviksi");
     tarkista(Apu::siivoa(QString::fromUtf8("\xF0\x9D\x97\xAF\xE2\x80\x8B!")) == "b!", "koristekirjaimet");
     for (const char *nimi : {"a", "b"}) {
         QFile w(QString(v[3]) + "/" + nimi + ".webp"); w.open(QIODevice::ReadOnly);

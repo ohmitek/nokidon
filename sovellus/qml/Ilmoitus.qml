@@ -16,10 +16,10 @@ Item {
         y: 10; spacing: 4
         Item {
             width: parent.width; height: otsake.height
-            Teksti { id: otsake; raaka: otsikko; color: "#a9aaff"; font.pixelSize: 18; font.bold: true; width: parent.width - milloin.width - 10; wrapMode: Text.Wrap }
+            Teksti { id: otsake; raaka: otsikko; hymiot: hymiolista; color: "#a9aaff"; font.pixelSize: 18; font.bold: true; width: parent.width - milloin.width - 10; wrapMode: Text.Wrap }
             Text { id: milloin; anchors.right: parent.right; text: aika; color: "#9a9ab8"; font.pixelSize: 15 }
         }
-        Teksti { visible: raaka != ""; raaka: ote; font.pixelSize: 16; color: "#d0d0dc"; width: parent.width; wrapMode: Text.Wrap }
+        Teksti { visible: raaka != ""; raaka: ote; hymiot: hymiolista; font.pixelSize: 16; color: "#d0d0dc"; width: parent.width; wrapMode: Text.Wrap }
     }
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#33334a" }
 }

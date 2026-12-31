@@ -70,7 +70,7 @@ QString Kuvahaku::hae(const QString &osoite)
     if (osoite != m_nyt) {
         m_jono.removeAll(osoite);
         m_jono.append(osoite);
-        if (m_jono.size() > 60)
+        if (m_jono.size() > 120)
             m_jono.removeFirst();
         QTimer::singleShot(0, this, SLOT(seuraava()));
     }

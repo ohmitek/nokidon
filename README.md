@@ -12,7 +12,7 @@ Mastodon-sovellus Nokia E7:lle (Symbian Belle, Reborn).
 
 ## Toiminta
 
-Aikajanat, kuvat, ilmoitukset, keskustelut, profiilit, haku, julkaiseminen kuvineen, vastaukset, tykkäykset ja tehostukset.
+Aikajanat, kuvat, ilmoitukset, keskustelut, profiilit, haku, kyselyt, kirjanmerkit, julkaiseminen kuvineen, vastaukset, tykkäykset ja tehostukset.
 
 Näppäimet: ylös/alas vierittää, R päivittää, N kirjoittaa, I avaa ilmoitukset, H hakee, askelpalautin palaa.
 

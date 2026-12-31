@@ -1,5 +1,5 @@
 // Ajaa saman verkkokoodin tietokoneella, haut peräkkäin:
-// konetesti PALVELIN POLKU ok|varmenne|vaara|luvaton|kuva [...]
+// konetesti PALVELIN POLKU ok|varmenne|vaara|luvaton|kuva|linkki [...]
 #include <QCoreApplication>
 #include <cstdio>
 #include "tlshaku.h"
@@ -23,7 +23,8 @@ int main(int c, char **v)
             const QString &varm, const QString &salaus, int ms, const QString &runko) {
         const QString odotus = v[i + 2];
         const bool ok = odotus == "ok" ? http == 200 && !runko.isEmpty()
-                      : odotus == "luvaton" || odotus == "kuva" ? http == 401 : http == 0 && !varm.isEmpty();
+                      : odotus == "luvaton" || odotus == "kuva" ? http == 401
+                      : odotus == "linkki" ? http == 200 && h.linkki().contains("rel=\"next\"") && h.linkki().contains("max_id=") : http == 0 && !varm.isEmpty();
         printf("%s %s: http=%d %s | %s | %s | %d ms | kattelyja %d\n", ok ? "PASS" : "FAIL", v[i], http,
                qPrintable(virhe), qPrintable(varm), qPrintable(salaus), ms, h.kattelyja());
         virheita += !ok;

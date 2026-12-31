@@ -2,6 +2,7 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
+#include <QMap>
 #include <QRegExp>
 #include <QStringList>
 #include <QUrl>
@@ -142,12 +143,31 @@ static QString etsiEmoji(const QString &t, int i, int *kulutettu)
     return paras;
 }
 
-QString Apu::emojit(const QString &t)
+QString Apu::emojit(const QString &t, const QString &hymiot)
 {
+    QMap<QString, QString> omat;
+    const QStringList rivit = hymiot.split(QLatin1Char('\n'), QString::SkipEmptyParts);
+    for (int i = 0; i < rivit.size(); ++i) {
+        const int v = rivit.at(i).indexOf(QLatin1Char(' '));
+        QString osoite = rivit.at(i).mid(v + 1);
+        // Vain valimuistin tiedostoja, ei verkko-osoitteita.
+        if (v > 0 && osoite.startsWith(QString::fromLatin1("file:")))
+            omat.insert(rivit.at(i).left(v), osoite.replace(QLatin1Char('"'), QString::fromLatin1("%22")));
+    }
     QString u;
     bool loytyi = false;
     int n;
     for (int i = 0; i < t.size(); i += n) {
+        if (!omat.isEmpty() && t.at(i) == QLatin1Char(':')) {
+            const int l = t.indexOf(QLatin1Char(':'), i + 1);
+            const QString osoite = l > i ? omat.value(t.mid(i + 1, l - i - 1)) : QString();
+            if (!osoite.isEmpty()) {
+                u += QString::fromLatin1("<img src=\"") + osoite + QString::fromLatin1("\" width=\"22\" height=\"22\">");
+                n = l - i + 1;
+                loytyi = true;
+                continue;
+            }
+        }
         const QString e = etsiEmoji(t, i, &n);
         if (!e.isEmpty()) {
             u += QString::fromLatin1("<img src=\"qrc:/e/") + e + QString::fromLatin1(".png\" width=\"22\" height=\"22\">");

@@ -113,24 +113,23 @@ Rectangle {
     Rectangle {
         id: palkki
         width: parent.width; height: Math.max(56, napit.height + 8); color: vari.palkki; z: 2
-        Text { visible: !napit.koko; anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter } width: parent.width - napit.width - 24; elide: Text.ElideRight; textFormat: Text.PlainText; text: sivu == "ilmoitukset" ? juuri.tr("Notifications") : sivu == "profiili" ? juuri.tr("Profile") : sivu == "haku" ? juuri.tr("Search") : sivu == "koti" && aikajananLaji != "home" ? (aikajananLaji == "local" ? juuri.tr("Local") : aikajananLaji == "kirjanmerkit" ? juuri.tr("Bookmarks") : aikajananLaji) : "Nokidon"; color: vari.teksti; font.pixelSize: 24 }
-        // In portrait the buttons use the full width and wrap if needed.
+        Text { id: otsake; anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter } width: parent.width - napit.width - 22; elide: Text.ElideRight; textFormat: Text.PlainText; text: sivu == "ilmoitukset" ? juuri.tr("Notifications") : sivu == "profiili" ? juuri.tr("Profile") : sivu == "haku" ? juuri.tr("Search") : sivu == "koti" && aikajananLaji != "home" ? (aikajananLaji == "local" ? juuri.tr("Local") : aikajananLaji == "kirjanmerkit" ? juuri.tr("Bookmarks") : aikajananLaji) : "Nokidon"; color: vari.teksti; font.pixelSize: pysty ? 21 : 24 }
+        // In portrait three buttons are icons, so that the title fits on the same row.
         Flow {
             id: napit
-            property bool koko: pysty && sivu == "koti" && !voiPalata
             anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
-            width: koko ? parent.width - 8 : Math.min(parent.width - 8, rivinLeveys())
-            spacing: koko ? 4 : 6
+            width: Math.min(parent.width - 8, rivinLeveys())
+            spacing: pysty ? 4 : 6
             function rivinLeveys() {
                 var l = 0;
-                for (var i = 0; i < children.length; ++i) if (children[i].visible) l += children[i].width + 6;
-                return Math.max(0, l - 6);
+                for (var i = 0; i < children.length; ++i) if (children[i].visible) l += children[i].width + spacing;
+                return Math.max(0, l - spacing);
             }
             Nappi { tiivis: pysty; teksti: juuri.tr("Save"); korostettu: true; visible: sivu == "kuva" && kuvasivu.iso != ""; kaytossa: !kuvasivu.tallentaa; onPainettu: kuvasivu.tallenna() }
             Nappi { tiivis: pysty; teksti: juuri.tr("Back"); visible: voiPalata || sivu == "kuva"; kaytossa: !(tyossa && (sivu == "kirjoita" || sivu == "liite")); onPainettu: L.takaisin() }
-            Nappi { tiivis: pysty; teksti: lukematta ? juuri.tr("Notifications") + " " + (lukematta > 99 ? "99+" : lukematta) : juuri.tr("Notifications"); korostettu: lukematta > 0; visible: sivu == "koti" && !voiPalata; kaytossa: !tyossa; onPainettu: L.haeIlmoitukset("") }
-            Nappi { tiivis: pysty; teksti: juuri.tr("Write"); visible: sivu == "koti" && !voiPalata; kaytossa: !tyossa; onPainettu: L.kirjoita(null) }
-            Nappi { tiivis: pysty; teksti: juuri.tr("Refresh"); korostettu: true; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.haeKoti("") }
+            Nappi { tiivis: pysty; kuvake: pysty ? "1f514" : ""; teksti: (pysty ? "" : juuri.tr("Notifications")) + (lukematta ? (pysty ? "" : " ") + (lukematta > 99 ? "99+" : lukematta) : ""); korostettu: lukematta > 0; visible: sivu == "koti" && !voiPalata; kaytossa: !tyossa; onPainettu: L.haeIlmoitukset("") }
+            Nappi { tiivis: pysty; kuvake: pysty ? "270f" : ""; teksti: pysty ? "" : juuri.tr("Write"); visible: sivu == "koti" && !voiPalata; kaytossa: !tyossa; onPainettu: L.kirjoita(null) }
+            Nappi { tiivis: pysty; kuvake: pysty ? "1f504" : ""; teksti: pysty ? "" : juuri.tr("Refresh"); korostettu: !pysty; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.haeKoti("") }
             Nappi { tiivis: pysty; teksti: juuri.tr("Menu"); visible: sivu == "koti" && !voiPalata; onPainettu: valikko.visible = true }
             Nappi { tiivis: pysty; teksti: juuri.tr("Close"); visible: sivu == "alku" || sivu == "koodi"; onPainettu: Qt.quit() }
         }

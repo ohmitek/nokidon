@@ -214,6 +214,9 @@ int main(int c, char **v)
     printf("kuvia %d, epaonnistui %d, kattelyja %d\n", haettu, epaonnistui, kuvahaku.kattelyja());
     tarkista(haettu >= 3 && epaonnistui == 0, "kuvat latautuvat"); tarkista(kuvahaku.kattelyja() < haettu, "yhteytta kaytetaan uudelleen");
     kuva("3-koti");
+    n.resize(360, 640); r->setProperty("lukematta", 150); odota(250);
+    for (const char *kieli : {"en", "fi"}) { r->setProperty("kieli", kieli); odota(60); tarkista(js("palkki.height == 56 && !otsake.truncated && otsake.paintedWidth <= otsake.width").toBool(), "otsikko ja napit samalla rivilla"); }
+    kaappaa("3b-koti-pysty-99"); r->setProperty("kieli", "en"); r->setProperty("lukematta", 3); n.resize(640, 360); odota(100);
     js("julkaisut.setProperty(0,'varoitus','Testivaroitus')"); odota(); kuva("4-varoitus");
     js("vierita(aikajana,500)"); odota(); kuva("5-vieritetty");
     js("L.haeKoti(julkaisut.get(julkaisut.count-1).tunnus)"); odota();

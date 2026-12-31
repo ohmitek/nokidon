@@ -25,7 +25,10 @@ public:
     Q_INVOKABLE void hae(const QString &tunnus, const QString &palvelin, const QString &polku,
                          const QString &avain = QString());
     Q_INVOKABLE void laheta(const QString &tunnus, const QString &palvelin, const QString &polku,
-                            const QString &lomake);
+                            const QString &lomake, const QString &avain = QString(),
+                            const QString &kertatunnus = QString());
+    Q_INVOKABLE void peru(); // hylkaa kesken olevan haun ilman signaalia
+    Q_INVOKABLE QString satunnainen();
     // Hakee ilman palvelimen oikeaa juurivarmennetta: yhteyden PITAA epaonnistua varmenteeseen.
     Q_INVOKABLE void tarkistaVarmennus(const QString &tunnus, const QString &palvelin);
 signals:

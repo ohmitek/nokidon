@@ -1,10 +1,10 @@
 TEMPLATE = app
 TARGET = E7don
-VERSION = 0.3.0
+VERSION = 0.4.0
 QT += core gui network declarative
-HEADERS += src/tlshaku.h src/apu.h src/juurivarmenteet.h
-SOURCES += src/main.cpp src/tlshaku.cpp src/apu.cpp
-RESOURCES += resurssit.qrc
+HEADERS += src/tlshaku.h src/apu.h src/kuuntelija.h src/juurivarmenteet.h
+SOURCES += src/main.cpp src/tlshaku.cpp src/apu.cpp src/kuuntelija.cpp
+RESOURCES += resurssit.qrc emojit.qrc
 include(mbedtls/mbedtls.pri)
 symbian {
     TARGET.UID3 = 0xE7D0A002

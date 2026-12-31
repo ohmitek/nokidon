@@ -4,6 +4,7 @@
 #include <QDeclarativeView>
 #include <QUrl>
 #include "apu.h"
+#include "kuuntelija.h"
 #include "tlshaku.h"
 
 int main(int argc, char *argv[])
@@ -12,6 +13,9 @@ int main(int argc, char *argv[])
     Apu apu(Apu::oletustiedosto());
     TlsHaku tls;
     QDeclarativeView nakyma;
+    Kuuntelija kuuntelija;
+    kuuntelija.asetaIkkuna(&nakyma);
+    nakyma.rootContext()->setContextProperty(QString::fromLatin1("kuuntelija"), &kuuntelija);
     nakyma.rootContext()->setContextProperty(QString::fromLatin1("apu"), &apu);
     nakyma.rootContext()->setContextProperty(QString::fromLatin1("tls"), &tls);
     QObject::connect(nakyma.engine(), SIGNAL(quit()), &app, SLOT(quit()));

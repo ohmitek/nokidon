@@ -10,21 +10,34 @@ Rectangle {
     property string ilmoitus: ""
     property bool tyossa: false
     property bool loppu: false
+    property string paluuosoite: "" // selain palauttaa koodin tahan
     property alias lista: aikajana
 
-    onSivuChanged: juuri.forceActiveFocus()
+    onSivuChanged: if (sivu == "kirjoita") syotto.forceActiveFocus(); else juuri.forceActiveFocus()
     Component.onCompleted: L.aloita()
     Connections { target: tls; onValmis: L.valmis(tunnus, http, virhe, varmenneVirhe, runko) }
+    Connections { target: kuuntelija; onKoodi: if (sivu == "koodi" && !tyossa) L.annaKoodi(koodi) }
     ListModel { id: julkaisut }
+    ListModel { id: ketju }
+    ListModel { id: tililuettelo }
+
+    function avaa(tunnus) { L.avaa(tunnus); }
+    function tilit(tunnus, luettelo) { L.tilit(tunnus, luettelo); }
+    function toimi(tunnus, teko) { L.toimi(tunnus, teko); }
+    function vastaa(i) { L.kirjoita(ketju.get(i)); }
 
     Keys.onPressed: {
-        if (sivu != "koti") return;
-        if (event.key == Qt.Key_Down || event.key == Qt.Key_Space) aikajana.vierita(200);
-        else if (event.key == Qt.Key_Up) aikajana.vierita(-200);
-        else if (event.key == Qt.Key_R && !tyossa) L.haeKoti("");
+        var l = sivu == "koti" ? aikajana : sivu == "ketju" ? keskustelu : sivu == "tilit" ? tilinakyma : null;
+        if (!l) return;
+        if (event.key == Qt.Key_Down || event.key == Qt.Key_Space) vierita(l, 200);
+        else if (event.key == Qt.Key_Up) vierita(l, -200);
+        else if (event.key == Qt.Key_Backspace && sivu != "koti") L.takaisin();
+        else if (event.key == Qt.Key_R && sivu == "koti" && !tyossa) L.haeKoti("");
+        else if (event.key == Qt.Key_N && sivu == "koti" && !tyossa) L.kirjoita(null);
         else return;
         event.accepted = true;
     }
+    function vierita(l, d) { l.contentY = Math.max(0, Math.min(l.contentY + d, Math.max(0, l.contentHeight - l.height))); }
 
     Rectangle {
         id: palkki
@@ -33,6 +46,8 @@ Rectangle {
         Row {
             anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
             spacing: 6
+            Nappi { teksti: "Takaisin"; visible: sivu == "ketju" || sivu == "tilit" || sivu == "kirjoita"; kaytossa: !(tyossa && sivu == "kirjoita"); onPainettu: L.takaisin() }
+            Nappi { teksti: "Kirjoita"; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.kirjoita(null) }
             Nappi { teksti: "Päivitä"; korostettu: true; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.haeKoti("") }
             Nappi { teksti: "Kirjaudu ulos"; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: vahvistus.visible = true }
             Nappi { teksti: "Sulje"; onPainettu: Qt.quit() }
@@ -64,12 +79,13 @@ Rectangle {
         visible: sivu == "koodi"
         anchors { top: tila.bottom; left: parent.left; right: parent.right; margins: 14 }
         spacing: 12
-        Text { width: parent.width; wrapMode: Text.Wrap; color: "white"; font.pixelSize: 18; text: "Avaa selain, hyväksy E7don ja kirjoita tai liitä saamasi koodi tähän." }
+        Text { width: parent.width; wrapMode: Text.Wrap; color: "white"; font.pixelSize: 18; text: "Avaa selain ja hyväksy E7don. Kirjautuminen jatkuu itsestään. Jos se ei onnistu, valitse Näytä koodi ja kirjoita koodi tähän." }
         Kentta { id: koodi; width: parent.width; onHyvaksytty: if (!tyossa) L.annaKoodi(teksti) }
         Row {
             spacing: 10
-            Nappi { teksti: "Avaa selain"; kaytossa: !tyossa; onPainettu: apu.avaaSelain(L.valtuutus()) }
-            Nappi { teksti: "Valmis"; korostettu: true; kaytossa: !tyossa; onPainettu: L.annaKoodi(koodi.teksti) }
+            Nappi { id: selainnappi; teksti: "Avaa selain"; kaytossa: !tyossa; korostettu: true; visible: paluuosoite != ""; onPainettu: apu.avaaSelain(L.valtuutus(paluuosoite)) }
+            Nappi { teksti: "Näytä koodi"; kaytossa: !tyossa; onPainettu: apu.avaaSelain(L.valtuutus(L.OSOITE)) }
+            Nappi { teksti: "Valmis"; kaytossa: !tyossa; onPainettu: L.annaKoodi(koodi.teksti) }
             Nappi { teksti: "Takaisin"; kaytossa: !tyossa; onPainettu: { ilmoitus = ""; sivu = "alku"; } }
         }
     }
@@ -79,29 +95,76 @@ Rectangle {
         visible: sivu == "koti"
         anchors { top: tila.bottom; bottom: parent.bottom; left: parent.left; right: parent.right }
         clip: true; model: julkaisut; cacheBuffer: 400
-        function vierita(d) { contentY = Math.max(0, Math.min(contentY + d, Math.max(0, contentHeight - height))); }
-        delegate: Item {
-            width: aikajana.width; height: sisus.height + 21
-            Column {
-                id: sisus
-                x: 14; y: 10; width: parent.width - 28; spacing: 4
-                Text { visible: tehostaja != ""; text: tehostaja; textFormat: Text.PlainText; color: "#9a9ab8"; font.pixelSize: 15; width: parent.width; elide: Text.ElideRight }
-                Item {
-                    width: parent.width; height: kuka.height
-                    Text { id: kuka; text: nimi + "  " + tili; textFormat: Text.PlainText; color: "#a9aaff"; font.pixelSize: 18; font.bold: true; width: parent.width - milloin.width - 10; elide: Text.ElideRight }
-                    Text { id: milloin; anchors.right: parent.right; text: aika; color: "#9a9ab8"; font.pixelSize: 15 }
-                }
-                Text { visible: varoitus != ""; text: varoitus + (auki ? "  (piilota)" : "  (näytä)"); textFormat: Text.PlainText; color: "#ffd54f"; font.pixelSize: 18; width: parent.width; wrapMode: Text.Wrap }
-                Text { visible: sisalto != "" && (varoitus == "" || auki); text: sisalto; textFormat: Text.PlainText; color: "white"; font.pixelSize: 18; width: parent.width; wrapMode: Text.Wrap }
-                Text { visible: liitteet != "" && (varoitus == "" || auki); text: liitteet; textFormat: Text.PlainText; color: "#b8d8b8"; font.pixelSize: 16; width: parent.width; wrapMode: Text.Wrap }
-                Text { text: luvut; color: "#9a9ab8"; font.pixelSize: 14 }
-            }
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#33334a" }
-            MouseArea { anchors.fill: parent; enabled: varoitus != ""; onClicked: julkaisut.setProperty(index, "auki", !auki) }
-        }
+        property string avattu: ""
+        delegate: Julkaisu { }
         footer: Item {
             width: aikajana.width; height: julkaisut.count && !loppu ? 70 : 0
-            Nappi { anchors.centerIn: parent; visible: julkaisut.count > 0 && !loppu; teksti: "Näytä vanhempia"; kaytossa: !tyossa; onPainettu: L.haeKoti(julkaisut.get(julkaisut.count - 1).tunnus) }
+            Nappi { anchors.centerIn: parent; visible: julkaisut.count > 0 && !loppu; teksti: "Näytä vanhempia"; kaytossa: !tyossa; onPainettu: L.haeKoti(julkaisut.get(julkaisut.count - 1).rivi) }
+        }
+    }
+
+    ListView {
+        id: keskustelu
+        property string avattu: ""
+        visible: sivu == "ketju"
+        anchors { top: tila.bottom; bottom: parent.bottom; left: parent.left; right: parent.right }
+        clip: true; model: ketju; cacheBuffer: 400
+        delegate: Julkaisu { }
+    }
+
+    ListView {
+        id: tilinakyma
+        property string otsikko: ""
+        visible: sivu == "tilit"
+        anchors { top: tila.bottom; bottom: parent.bottom; left: parent.left; right: parent.right }
+        clip: true; model: tililuettelo
+        header: Text { x: 14; height: 40; verticalAlignment: Text.AlignVCenter; text: tilinakyma.otsikko; color: "white"; font.pixelSize: 20 }
+        delegate: Item {
+            width: tilinakyma.width; height: 40
+            Teksti { x: 14; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 28; clip: true; raaka: nimi + "  " + tili; color: "#a9aaff"; font.pixelSize: 18 }
+        }
+    }
+
+    Item {
+        id: editori
+        property string varoitus: ""
+        property string vastausTeksti: ""
+        property string nakyvyys: "public"
+        function alusta(t) { syotto.text = t; syotto.cursorPosition = t.length; }
+        function vaihda() {
+            var n = ["public", "unlisted", "private", "direct"];
+            nakyvyys = n[(n.indexOf(nakyvyys) + 1) % n.length];
+        }
+        visible: sivu == "kirjoita"
+        anchors { top: tila.bottom; bottom: parent.bottom; left: parent.left; right: parent.right; margins: 10 }
+        Teksti { id: vastausOtsikko; raaka: editori.vastausTeksti + (editori.varoitus ? "  [" + editori.varoitus + "]" : ""); font.pixelSize: 17; width: parent.width; clip: true }
+        Rectangle {
+            anchors { top: vastausOtsikko.bottom; topMargin: 6; bottom: alarivi.top; bottomMargin: 8; left: parent.left; right: parent.right }
+            color: "white"; radius: 6
+            Flickable {
+                id: rulla
+                anchors { fill: parent; margins: 8 }
+                clip: true; contentWidth: width; contentHeight: syotto.height
+                function seuraa(r) {
+                    if (contentY > r.y) contentY = r.y;
+                    else if (contentY + height < r.y + r.height) contentY = r.y + r.height - height;
+                }
+                TextEdit {
+                    id: syotto
+                    width: rulla.width; height: Math.max(rulla.height, paintedHeight)
+                    wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText; font.pixelSize: 20; color: "black"
+                    readOnly: tyossa
+                    onCursorRectangleChanged: rulla.seuraa(cursorRectangle)
+                }
+            }
+        }
+        Row {
+            id: alarivi
+            anchors { bottom: parent.bottom; left: parent.left }
+            spacing: 10
+            Nappi { teksti: "Julkaise"; korostettu: true; kaytossa: !tyossa; onPainettu: L.julkaise(syotto.text) }
+            Nappi { teksti: "Näkyy: " + (editori.nakyvyys == "public" ? "kaikille" : editori.nakyvyys == "unlisted" ? "kaikille, ei listoilla" : editori.nakyvyys == "private" ? "seuraajille" : "vain mainituille"); kaytossa: !tyossa; onPainettu: editori.vaihda() }
+            Text { height: 48; verticalAlignment: Text.AlignVCenter; text: syotto.text.length; color: "#9a9ab8"; font.pixelSize: 16 }
         }
     }
 

@@ -84,5 +84,83 @@ QString Apu::teksti(const QString &html)
     t.replace(QString::fromLatin1("&apos;"), QString::fromLatin1("'"));
     t.replace(QString::fromLatin1("&nbsp;"), QString::fromLatin1(" "));
     t.replace(QString::fromLatin1("&amp;"), QString::fromLatin1("&"));
-    return t.trimmed();
+    return siivoa(t).trimmed();
+}
+
+static uint merkki(const QString &t, int i, int *pituus)
+{
+    if (t.at(i).isHighSurrogate() && i + 1 < t.size() && t.at(i + 1).isLowSurrogate()) {
+        *pituus = 2;
+        return QChar::surrogateToUcs4(t.at(i), t.at(i + 1));
+    }
+    *pituus = 1;
+    return t.at(i).unicode();
+}
+
+QString Apu::siivoa(const QString &t)
+{
+    QString u;
+    u.reserve(t.size());
+    int n;
+    for (int i = 0; i < t.size(); i += n) {
+        const uint k = merkki(t, i, &n);
+        if (k >= 0x1d400 && k <= 0x1d7ff)
+            u += t.mid(i, n).normalized(QString::NormalizationForm_KC);
+        else if (k == 0x200b || k == 0x200c || k == 0x200e || k == 0x200f || k == 0x2060 || k == 0xfeff
+                 || (k >= 0x202a && k <= 0x202e) || (k >= 0x2066 && k <= 0x2069) || k == 0xfe0e)
+            continue;
+        else
+            u += t.mid(i, n);
+    }
+    return u;
+}
+
+// Pisin emoji kohdasta i: palauttaa kuvan nimen ja kulutetut merkit.
+static QString etsiEmoji(const QString &t, int i, int *kulutettu)
+{
+    int n;
+    const uint eka = merkki(t, i, &n);
+    const uint seuraava = i + n < t.size() ? t.at(i + n).unicode() : 0;
+    const bool kuvana = seuraava == 0xfe0f;
+    if (eka < 0x80 ? !(kuvana || seuraava == 0x20e3) : eka < 0x203c && !kuvana)
+        return QString();
+    QString nimi, paras;
+    int p = i;
+    for (int osa = 0; osa < 10 && p < t.size(); ++osa) {
+        const uint k = merkki(t, p, &n);
+        if (k < 0x80 && osa > 0)
+            break;
+        p += n;
+        const bool savy = k >= 0x1f3fb && k <= 0x1f3ff && osa > 0;
+        if (k != 0xfe0f && !savy)
+            nimi += (nimi.isEmpty() ? QString() : QString(QLatin1Char('-'))) + QString::number(k, 16);
+        if (QFile::exists(QString::fromLatin1(":/e/") + nimi + QString::fromLatin1(".png"))) {
+            paras = nimi;
+            *kulutettu = p - i;
+        }
+    }
+    return paras;
+}
+
+QString Apu::emojit(const QString &t)
+{
+    QString u;
+    bool loytyi = false;
+    int n;
+    for (int i = 0; i < t.size(); i += n) {
+        const QString e = etsiEmoji(t, i, &n);
+        if (!e.isEmpty()) {
+            u += QString::fromLatin1("<img src=\"qrc:/e/") + e + QString::fromLatin1(".png\" width=\"22\" height=\"22\">");
+            loytyi = true;
+            continue;
+        }
+        const uint k = merkki(t, i, &n);
+        if (k == '<') u += QString::fromLatin1("&lt;");
+        else if (k == '>') u += QString::fromLatin1("&gt;");
+        else if (k == '&') u += QString::fromLatin1("&amp;");
+        else if (k == '\n') u += QString::fromLatin1("<br>");
+        else if (k == 0xfe0f || k == 0x200d) continue;
+        else u += t.mid(i, n);
+    }
+    return loytyi ? u : QString();
 }

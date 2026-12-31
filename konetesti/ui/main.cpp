@@ -13,6 +13,12 @@
 #include <QTimer>
 #include <cstdio>
 #include "apu.h"
+#include "kuuntelija.h"
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTcpSocket>
+#include <QUrlQuery>
 
 class ValeTls : public QObject
 {
@@ -20,13 +26,29 @@ class ValeTls : public QObject
 public:
     QString aikajana, viimeAvain, viimeLomake, viimePolku;
     bool varmennusRikki = false, vanhentunut = false;
+    QString viimeKerta;
+    QJsonObject julkaisu(int i) const { return QJsonDocument::fromJson(aikajana.toUtf8()).array().at(i).toObject(); }
+    static QString json(const QJsonObject &o) { return QString::fromUtf8(QJsonDocument(o).toJson()); }
+    Q_INVOKABLE void peru() {}
+    Q_INVOKABLE QString satunnainen() { return "abc123"; }
     Q_INVOKABLE void hae(const QString &t, const QString &, const QString &polku, const QString &avain = QString())
-    { viimeAvain = avain; viimePolku = polku; vanhentunut ? vastaa(t, 401, "{\"error\":\"x\"}") : vastaa(t, 200, aikajana); }
-    Q_INVOKABLE void laheta(const QString &t, const QString &, const QString &, const QString &lomake)
     {
-        viimeLomake = lomake;
+        viimeAvain = avain; viimePolku = polku;
+        if (vanhentunut) vastaa(t, 401, "{\"error\":\"x\"}");
+        else if (t == "tili") vastaa(t, 200, "{\"acct\":\"mina\"}");
+        else if (t == "julkaisu") vastaa(t, 200, json(julkaisu(0)));
+        else if (t == "ketju") vastaa(t, 200, json(QJsonObject{{"ancestors", QJsonArray{julkaisu(1)}}, {"descendants", QJsonArray{julkaisu(2), julkaisu(3)}}}));
+        else if (t == "tilit") vastaa(t, 200, QString::fromUtf8("[{\"display_name\":\"Matti \xF0\x9F\x98\x80\",\"username\":\"m\",\"acct\":\"m@x.fi\"}]"));
+        else vastaa(t, 200, aikajana);
+    }
+    Q_INVOKABLE void laheta(const QString &t, const QString &, const QString &polku, const QString &lomake,
+                            const QString &avain = QString(), const QString &kerta = QString())
+    {
+        viimeLomake = lomake; viimePolku = polku; viimeAvain = avain; viimeKerta = kerta;
+        QJsonObject o = julkaisu(0);
+        if (polku.endsWith("/favourite")) { o["favourited"] = true; o["favourites_count"] = 7; }
         vastaa(t, 200, t == "sovellus" ? "{\"client_id\":\"ID\",\"client_secret\":\"SAL\"}"
-                     : t == "avain" ? "{\"access_token\":\"AVAIN\"}" : "{}");
+                     : t == "avain" ? "{\"access_token\":\"AVAIN\"}" : t == "teko" || t == "julkaistu" ? json(o) : "{}");
     }
     Q_INVOKABLE void tarkistaVarmennus(const QString &t, const QString &)
     { varmennusRikki ? vastaa(t, 200, "{}") : vastaa(t, 0, "", "x", "ei luotettu"); }
@@ -50,7 +72,9 @@ int main(int c, char **v)
     Apu apu(k.path() + "/a.ini");
     ValeTls tls;
     QFile f(v[2]); f.open(QIODevice::ReadOnly); tls.aikajana = QString::fromUtf8(f.readAll());
+    Kuuntelija kuuntelija;
     QQuickView n;
+    n.rootContext()->setContextProperty("kuuntelija", &kuuntelija);
     int varoituksia = 0;
     QObject::connect(n.engine(), &QQmlEngine::warnings, [&](const QList<QQmlError> &l) {
         for (const QQmlError &e : l) { if (e.description().contains("Implicitly defined onFoo")) continue; // Qt 4 vaatii taman muodon
@@ -80,21 +104,49 @@ int main(int c, char **v)
     tls.varmennusRikki = true; js("L.kirjaudu('mementomori.social')"); odota();
     tarkista(sivu() == "alku" && tls.viimeLomake.isEmpty(), "rikkinainen varmennus estaa kirjautumisen");
     tls.varmennusRikki = false; js("L.kirjaudu('https://Mementomori.social/')"); odota();
-    tarkista(sivu() == "koodi", "sovellus rekisteroityy"); kuva("2-koodi");
-    tarkista(js("L.valtuutus()").toString() == "https://mementomori.social/oauth/authorize?response_type=code&client_id=ID&redirect_uri=urn%3Aietf%3Awg%3Aoauth%3A2.0%3Aoob&scope=read%20write%3Astatuses%20write%3Afavourites", "valtuutusosoite");
-    js("L.annaKoodi(' KOO DI ')"); odota();
-    tarkista(tls.viimeLomake.contains("code=KOODI&") && apu.lue("avain") == "AVAIN", "koodi vaihtuu avaimeksi");
+    tarkista(sivu() == "koodi", "sovellus rekisteroityy");
+    tarkista(js("selainnappi.visible").toBool(), "Avaa selain -nappi nakyy"); kuva("2-koodi");
+    const QUrl os(js("L.valtuutus(paluuosoite)").toString());
+    const QUrl paluu(QUrlQuery(os).queryItemValue("redirect_uri", QUrl::FullyDecoded));
+    tarkista(os.host() == "mementomori.social" && paluu.host() == "127.0.0.1" && tls.viimeLomake.contains("127.0.0.1"), "valtuutusosoite");
+    auto selain = [&](const QByteArray &kysely) {
+        QTcpSocket s; s.connectToHost(paluu.host(), paluu.port()); s.waitForConnected(1000);
+        s.write("GET /?" + kysely + " HTTP/1.1\r\nHost: x\r\n\r\n"); odota(200); return s.readAll(); };
+    tarkista(selain("code=KOODI&state=vaara").contains("404") && sivu() == "koodi", "vaara tila torjutaan");
+    tarkista(selain("code=KOODI&state=abc123").contains("Valmis"), "selain palauttaa koodin"); odota(300);
+    tarkista(apu.lue("avain") == "AVAIN" && apu.lue("tili") == "mina", "koodi vaihtuu avaimeksi");
     tarkista(sivu() == "koti" && tls.viimeAvain == "AVAIN", "kotiaikajana haetaan avaimella");
     const int maara = js("julkaisut.count").toInt();
     tarkista(maara > 0, "julkaisut nakyvat"); kuva("3-koti");
     js("julkaisut.setProperty(0,'varoitus','Testivaroitus')"); odota(); kuva("4-varoitus");
-    js("aikajana.vierita(500)"); odota(); kuva("5-vieritetty");
+    js("vierita(aikajana,500)"); odota(); kuva("5-vieritetty");
     js("L.haeKoti(julkaisut.get(julkaisut.count-1).tunnus)"); odota();
     tarkista(js("julkaisut.count").toInt() == 2 * maara && tls.viimePolku.contains("max_id="), "vanhemmat lisataan loppuun");
+    js("julkaisut.setProperty(0,'varoitus','')");
+    js("juuri.avaa(julkaisut.get(0).tunnus)"); odota(300);
+    tarkista(sivu() == "ketju" && js("ketju.count").toInt() == 4, "keskustelu avautuu"); kuva("7-ketju");
+    js("juuri.toimi(julkaisut.get(0).tunnus,'favourite')"); odota();
+    tarkista(js("ketju.get(1).tykatty && julkaisut.get(0).tykatty && ketju.get(1).tykkayksia == 7").toBool(), "tykkays paivittyy");
+    js("juuri.tilit('1','favourited_by')"); odota(); tarkista(sivu() == "tilit", "tykkaajat avautuvat"); kuva("8-tilit");
+    js("L.takaisin()"); tarkista(sivu() == "ketju", "takaisin keskusteluun");
+    js("juuri.vastaa(1)"); odota();
+    const QString alku = js("syotto.text").toString();
+    tarkista(sivu() == "kirjoita" && alku.startsWith("@") && !alku.contains("@mina "), "vastaus mainitsee kirjoittajan");
+    js("syotto.text = syotto.text + 'Hei & moi ä'"); kuva("9-vastaus");
+    js("L.julkaise(syotto.text)"); odota(500);
+    tarkista(sivu() == "ketju" && js("L.polku.length").toInt() == 1 && js("syotto.text").toString().isEmpty(), "vastaus julkaistaan");
+    tarkista(tls.viimeLomake.contains("in_reply_to_id=") && tls.viimeLomake.contains("Hei%20%26%20moi%20%C3%A4") && tls.viimeKerta == "abc123", "vastauksen tiedot");
+    js("L.takaisin()"); tarkista(sivu() == "koti", "takaisin aikajanalle");
+    js("L.kirjoita(null)"); js("L.julkaise('  ')"); tarkista(sivu() == "kirjoita" && !r->property("tyossa").toBool(), "tyhjaa ei julkaista");
+    js("L.takaisin()");
     tls.vanhentunut = true; js("L.haeKoti('')"); odota();
     tarkista(sivu() == "alku" && apu.lue("avain").isEmpty(), "vanhentunut avain poistetaan"); kuva("6-vanhentunut");
     tarkista(Apu::teksti("<p>a &amp;lt; b<br/>c&#39;d</p><p><a href=\"x\"><span>#</span>t</a> &#x1F600;</p>")
              == QString::fromUtf8("a &lt; b\nc'd\n\n#t \xF0\x9F\x98\x80"), "HTML tekstiksi");
+    const QString e = Apu::emojit(QString::fromUtf8("a<b \xF0\x9F\x91\x8D\xF0\x9F\x8F\xBD \xF0\x9F\x87\xAB\xF0\x9F\x87\xAE \xE2\x9D\xA4\xEF\xB8\x8F 1"));
+    tarkista(e.contains("a&lt;b") && e.contains("1f44d.png") && e.contains("1f1eb-1f1ee.png") && e.contains("2764.png") && !e.contains("1f3fd") && e.endsWith(" 1"), "emojit kuviksi");
+    tarkista(Apu::emojit("Tavallinen 123 #teksti \xC3\xA4").isEmpty(), "tavallinen teksti ennallaan");
+    tarkista(Apu::siivoa(QString::fromUtf8("\xF0\x9D\x97\xAF\xE2\x80\x8B!")) == "b!", "koristekirjaimet");
     tarkista(varoituksia == 0, "ei QML-varoituksia");
     return virheita ? 1 : 0;
 }

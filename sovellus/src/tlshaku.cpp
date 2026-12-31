@@ -123,7 +123,7 @@ static QByteArray siisti(const QString &t)
 static QByteArray otsakkeet(const char *metodi, const QString &palvelin, const QString &polku)
 {
     return QByteArray(metodi) + ' ' + siisti(polku) + " HTTP/1.1\r\nHost: " + siisti(palvelin)
-         + "\r\nUser-Agent: E7don/0.3\r\nAccept: application/json\r\nConnection: close\r\n";
+         + "\r\nUser-Agent: E7don/0.4\r\nAccept: application/json\r\nConnection: close\r\n";
 }
 
 void TlsHaku::hae(const QString &tunnus, const QString &palvelin, const QString &polku, const QString &avain)
@@ -134,12 +134,34 @@ void TlsHaku::hae(const QString &tunnus, const QString &palvelin, const QString 
     aloita(tunnus, palvelin, p + "\r\n", true);
 }
 
-void TlsHaku::laheta(const QString &tunnus, const QString &palvelin, const QString &polku, const QString &lomake)
+void TlsHaku::laheta(const QString &tunnus, const QString &palvelin, const QString &polku, const QString &lomake,
+                     const QString &avain, const QString &kertatunnus)
 {
     const QByteArray d = siisti(lomake);
-    aloita(tunnus, palvelin, otsakkeet("POST", palvelin, polku)
-           + "Content-Type: application/x-www-form-urlencoded\r\nContent-Length: "
+    QByteArray p = otsakkeet("POST", palvelin, polku);
+    if (!avain.isEmpty())
+        p += "Authorization: Bearer " + siisti(avain) + "\r\n";
+    if (!kertatunnus.isEmpty()) // sama julkaisu ei synny kahdesti, vaikka yritys toistetaan
+        p += "Idempotency-Key: " + siisti(kertatunnus) + "\r\n";
+    aloita(tunnus, palvelin, p + "Content-Type: application/x-www-form-urlencoded\r\nContent-Length: "
            + QByteArray::number(d.size()) + "\r\n\r\n" + d, true);
+}
+
+void TlsHaku::peru()
+{
+    if (!m_kaynnissa)
+        return;
+    blockSignals(true);
+    lopeta(0, QString());
+    blockSignals(false);
+}
+
+QString TlsHaku::satunnainen()
+{
+    unsigned char b[16];
+    if (m_alustus || mbedtls_ctr_drbg_random(&m_satunnainen, b, sizeof b))
+        return QString();
+    return QString::fromLatin1(QByteArray(reinterpret_cast<char *>(b), sizeof b).toHex());
 }
 
 void TlsHaku::tarkistaVarmennus(const QString &tunnus, const QString &palvelin)
@@ -183,6 +205,7 @@ void TlsHaku::aloita(const QString &tunnus, const QString &palvelin, const QByte
 
 void TlsHaku::istuntoAuki()
 {
+    // Perutun haun ajastettu kutsu ei saa aloittaa uutta yhteytta kahdesti.
     if (m_kaynnissa && m_socket.state() == QAbstractSocket::UnconnectedState)
         avaa();
 }

@@ -1,6 +1,6 @@
 TEMPLATE = app
 TARGET = E7don
-VERSION = 0.10.0
+VERSION = 0.10.1
 QT += core gui network declarative
 HEADERS += src/tlshaku.h src/apu.h src/kuuntelija.h src/kuvahaku.h src/kuvavalitsin.h
 SOURCES += src/main.cpp src/tlshaku.cpp src/apu.cpp src/kuuntelija.cpp src/kuvahaku.cpp src/kuvavalitsin.cpp

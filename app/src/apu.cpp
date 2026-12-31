@@ -21,7 +21,12 @@ QString Apu::oletustiedosto()
     const QString k = QDir::tempPath();
 #endif
     QDir().mkpath(k);
-    return k + QString::fromLatin1("/e7don.ini");
+    const QString uusi = k + QString::fromLatin1("/nokidon.ini");
+    // Until 0.10 the app was called E7don: keep its login and settings.
+    const QString vanha = k + QString::fromLatin1("/e7don.ini");
+    if (!QFile::exists(uusi) && QFile::exists(vanha) && !QFile::rename(vanha, uusi))
+        return vanha;
+    return uusi;
 }
 
 QString Apu::lue(const QString &avain) const
@@ -56,8 +61,8 @@ void Apu::avaaSelain(const QString &osoite) const
 
 QString Apu::tuoKirjautuminen() const
 {
-    const QStringList paikat = QStringList() << QString::fromLatin1("E:/Installs/e7don.txt")
-        << QString::fromLatin1("E:/e7don.txt") << QString::fromLatin1("F:/e7don.txt");
+    const QStringList paikat = QStringList() << QString::fromLatin1("E:/Installs/nokidon.txt")
+        << QString::fromLatin1("E:/nokidon.txt") << QString::fromLatin1("F:/nokidon.txt");
     for (int i = 0; i < paikat.size(); ++i) {
         QFile f(paikat.at(i));
         if (f.size() > 4096 || !f.open(QIODevice::ReadOnly))

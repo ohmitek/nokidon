@@ -1,4 +1,4 @@
-/* E7don: TLS 1.2 client only. Certificates are always verified. */
+/* Nokidon: TLS 1.2 client only. Certificates are always verified. */
 #define MBEDTLS_PLATFORM_C
 #define MBEDTLS_HAVE_TIME
 #define MBEDTLS_HAVE_TIME_DATE

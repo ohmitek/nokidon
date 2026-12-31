@@ -336,6 +336,10 @@ int main(int c, char **v)
         const QColor vari = i.pixelColor(30, 20);
         tarkista(i.size() == QSize(60, 40) && (*nimi == 'a' ? vari.red() > 240 && vari.blue() < 15 : vari.blue() > 240 && qAbs(vari.alpha() - 128) < 4), "WebP muuntuu");
     }
+    // Settings of the old name E7don are taken over.
+    qputenv("TMPDIR", k.path().toLocal8Bit());
+    { Apu vanha(k.path() + "/e7don.ini"); vanha.tallenna("avain", "VANHA"); }
+    { Apu uusi(Apu::oletustiedosto()); tarkista(uusi.lue("avain") == "VANHA" && QFile::exists(k.path() + "/nokidon.ini") && !QFile::exists(k.path() + "/e7don.ini"), "vanhat asetukset siirtyvat"); }
     tarkista(Kuvahaku::muunna("RIFFxxxxWEBProskaa").isEmpty() && Kuvahaku::muunna("<svg/>").isEmpty() && Kuvahaku::muunna("").isEmpty(), "viallinen kuva hylataan");
     tarkista(kuvahaku.hae("http://x.fi/a.png").isEmpty() && kuvahaku.hae("file:///etc/passwd").isEmpty(), "vain https-kuvat");
     tarkista(QDir(k.path() + "/kuvat").entryList(QDir::Files).isEmpty(), "uloskirjaus tyhjentaa kuvat");

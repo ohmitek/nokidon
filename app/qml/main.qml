@@ -113,7 +113,7 @@ Rectangle {
     Rectangle {
         id: palkki
         width: parent.width; height: Math.max(56, napit.height + 8); color: vari.palkki; z: 2
-        Text { visible: !napit.koko; anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter } width: parent.width - napit.width - 24; elide: Text.ElideRight; textFormat: Text.PlainText; text: sivu == "ilmoitukset" ? juuri.tr("Notifications") : sivu == "profiili" ? juuri.tr("Profile") : sivu == "haku" ? juuri.tr("Search") : sivu == "koti" && aikajananLaji != "home" ? (aikajananLaji == "local" ? juuri.tr("Local") : aikajananLaji == "kirjanmerkit" ? juuri.tr("Bookmarks") : aikajananLaji) : "E7don"; color: vari.teksti; font.pixelSize: 24 }
+        Text { visible: !napit.koko; anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter } width: parent.width - napit.width - 24; elide: Text.ElideRight; textFormat: Text.PlainText; text: sivu == "ilmoitukset" ? juuri.tr("Notifications") : sivu == "profiili" ? juuri.tr("Profile") : sivu == "haku" ? juuri.tr("Search") : sivu == "koti" && aikajananLaji != "home" ? (aikajananLaji == "local" ? juuri.tr("Local") : aikajananLaji == "kirjanmerkit" ? juuri.tr("Bookmarks") : aikajananLaji) : "Nokidon"; color: vari.teksti; font.pixelSize: 24 }
         // In portrait the buttons use the full width and wrap if needed.
         Flow {
             id: napit
@@ -162,7 +162,7 @@ Rectangle {
         visible: sivu == "koodi"
         anchors { top: tila.bottom; left: parent.left; right: parent.right; margins: 14 }
         spacing: 12
-        Text { width: parent.width; wrapMode: Text.Wrap; color: vari.teksti; font.pixelSize: 18; text: juuri.tr("Open the browser and approve E7don. The login then continues by itself. If it does not, choose Show code and type the code here.") }
+        Text { width: parent.width; wrapMode: Text.Wrap; color: vari.teksti; font.pixelSize: 18; text: juuri.tr("Open the browser and approve Nokidon. The login then continues by itself. If it does not, choose Show code and type the code here.") }
         Kentta { id: koodi; width: parent.width; onHyvaksytty: if (!tyossa) L.annaKoodi(teksti) }
         Flow {
             width: parent.width; spacing: 10

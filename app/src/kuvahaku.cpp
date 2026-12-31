@@ -29,7 +29,7 @@ QString Kuvahaku::oletuskansio()
 #if QT_VERSION < 0x050000
     return QDesktopServices::storageLocation(QDesktopServices::DataLocation) + QString::fromLatin1("/kuvat");
 #else
-    return QDir::tempPath() + QString::fromLatin1("/e7don-kuvat");
+    return QDir::tempPath() + QString::fromLatin1("/nokidon-kuvat");
 #endif
 }
 
@@ -138,10 +138,10 @@ void Kuvahaku::kirjoita(const QByteArray &d, bool pieni)
     m_tallentaa = false;
     QString k = m_galleria;
     if (k.isEmpty())
-        k = QString::fromLatin1(QDir(QString::fromLatin1("E:/")).exists() ? "E:/Images/E7don" : "C:/Data/Images/E7don");
+        k = QString::fromLatin1(QDir(QString::fromLatin1("E:/")).exists() ? "E:/Images/Nokidon" : "C:/Data/Images/Nokidon");
     QDir().mkpath(k);
     const QString paate = QString::fromLatin1(d.startsWith("\x89PNG") ? ".png" : d.startsWith("GIF8") ? ".gif" : ".jpg");
-    const QString alku = k + QDateTime::currentDateTime().toString(QString::fromLatin1("/'E7don-'yyyyMMdd-hhmmss"));
+    const QString alku = k + QDateTime::currentDateTime().toString(QString::fromLatin1("/'Nokidon-'yyyyMMdd-hhmmss"));
     QString nimi = alku + paate;
     for (int i = 2; QFile::exists(nimi); ++i)
         nimi = alku + QString::fromLatin1("-%1").arg(i) + paate;

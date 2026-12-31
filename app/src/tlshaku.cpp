@@ -145,7 +145,7 @@ static QByteArray siisti(const QString &t)
 static QByteArray otsakkeet(const char *metodi, const QString &palvelin, const QString &polku)
 {
     return QByteArray(metodi) + ' ' + siisti(polku) + " HTTP/1.1\r\nHost: " + siisti(palvelin)
-         + "\r\nUser-Agent: E7don/0.10\r\nAccept: application/json\r\nConnection: keep-alive\r\n";
+         + "\r\nUser-Agent: Nokidon/0.11\r\nAccept: application/json\r\nConnection: keep-alive\r\n";
 }
 
 void TlsHaku::hae(const QString &tunnus, const QString &palvelin, const QString &polku, const QString &avain)
@@ -180,7 +180,7 @@ bool TlsHaku::lahetaKuva(const QString &tunnus, const QString &palvelin, const Q
     const QByteArray kuva = Kuvavalitsin::valmistele(tiedosto);
     if (kuva.isEmpty() || m_kaynnissa)
         return false;
-    const QByteArray raja = "E7don" + satunnainen().toLatin1();
+    const QByteArray raja = "Nokidon" + satunnainen().toLatin1();
     QByteArray d;
     if (!kuvaus.isEmpty())
         d += "--" + raja + "\r\nContent-Disposition: form-data; name=\"description\"\r\n\r\n" + kuvaus.toUtf8() + "\r\n";

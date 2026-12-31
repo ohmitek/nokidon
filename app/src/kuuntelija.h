@@ -3,7 +3,7 @@
 #include <QByteArray>
 #include <QTcpServer>
 #include <QTcpSocket>
-#ifndef E7DON_TEST
+#ifndef NOKIDON_TEST
 #include <QWidget>
 #endif
 
@@ -15,7 +15,7 @@ public:
     explicit Kuuntelija(QObject *parent = 0);
     Q_INVOKABLE QString aloita(const QString &tila); // returns the redirect address or an empty string
     Q_INVOKABLE void lopeta();
-#ifndef E7DON_TEST
+#ifndef NOKIDON_TEST
     void asetaIkkuna(QWidget *w) { m_ikkuna = w; }
 #endif
 signals:
@@ -26,7 +26,7 @@ private slots:
 private:
     QTcpServer m_palvelin;
     QByteArray m_tila;
-#ifndef E7DON_TEST
+#ifndef NOKIDON_TEST
     QWidget *m_ikkuna;
 #endif
 };

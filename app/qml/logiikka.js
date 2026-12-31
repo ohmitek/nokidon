@@ -79,9 +79,9 @@ function kirjaudu(palvelin) {
 
 function tuo() {
     var t = apu.tuoKirjautuminen(), d = null;
-    if (!t) { ilmoitus = juuri.tr("File e7don.txt was not found in the Installs folder."); return; }
+    if (!t) { ilmoitus = juuri.tr("File nokidon.txt was not found in the Installs folder."); return; }
     try { d = JSON.parse(t); } catch (e) { }
-    if (!d || !d.palvelin || !d.avain) { ilmoitus = juuri.tr("File e7don.txt is invalid."); return; }
+    if (!d || !d.palvelin || !d.avain) { ilmoitus = juuri.tr("File nokidon.txt is invalid."); return; }
     uusi = d;
     tyossa = true; ilmoitus = juuri.tr("Checking security...");
     tls.tarkistaVarmennus("suojaus", d.palvelin);
@@ -380,13 +380,13 @@ function valmis(tunnus, http, vika, varmenneVirhe, runko) {
         ilmoitus = juuri.tr("Registering the app...");
         uusi.tila = tls.satunnainen();
         paluuosoite = kuuntelija.aloita(uusi.tila);
-        tls.laheta("sovellus", uusi.palvelin, "/api/v1/apps", lomake({ client_name: "E7don",
-            redirect_uris: (paluuosoite ? paluuosoite + "\n" : "") + OSOITE, scopes: OIKEUDET, website: "https://github.com/ohmitek/e7don" }));
+        tls.laheta("sovellus", uusi.palvelin, "/api/v1/apps", lomake({ client_name: "Nokidon",
+            redirect_uris: (paluuosoite ? paluuosoite + "\n" : "") + OSOITE, scopes: OIKEUDET, website: "https://github.com/ohmitek/nokidon" }));
         return;
     }
     if (tunnus == "ulos") {
         if (http == 200) nollaa(juuri.tr("You logged out."));
-        else nollaa(juuri.tr("The login was removed from the phone, but the server did not confirm it. Remove E7don in the server settings too."));
+        else nollaa(juuri.tr("The login was removed from the phone, but the server did not confirm it. Remove Nokidon in the server settings too."));
         return;
     }
     if (vika) { virhe(varmenneVirhe ? juuri.tr("Certificate rejected:") + " " + varmenneVirhe : vikateksti(vika)); return; }

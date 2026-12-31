@@ -3,7 +3,7 @@
 #include <QList>
 
 Kuuntelija::Kuuntelija(QObject *parent) : QObject(parent)
-#ifndef E7DON_TEST
+#ifndef NOKIDON_TEST
     , m_ikkuna(0)
 #endif
 {
@@ -55,12 +55,12 @@ void Kuuntelija::data()
     const bool ok = !saatu.isEmpty() && !m_tila.isEmpty() && tila == m_tila;
     s->write(QByteArray("HTTP/1.1 ") + (ok ? "200 OK" : "404 Not Found")
              + "\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n<h1>"
-             + (ok ? "Valmis. Palaa E7don-sovellukseen." : "Kirjautuminen ei onnistunut.") + "</h1>");
+             + (ok ? "Valmis. Palaa Nokidon-sovellukseen." : "Kirjautuminen ei onnistunut.") + "</h1>");
     s->disconnectFromHost();
     if (!ok)
         return;
     lopeta();
-#ifndef E7DON_TEST
+#ifndef NOKIDON_TEST
     if (m_ikkuna) {
         m_ikkuna->raise();
         m_ikkuna->activateWindow();

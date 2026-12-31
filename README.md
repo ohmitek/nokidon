@@ -1,6 +1,6 @@
-# E7don
+# Nokidon
 
-Mastodon app for the Nokia E7 (Symbian Belle, Reborn). Works with any Mastodon server.
+Mastodon app for the Nokia E7 (Symbian Belle, Reborn). The name joins Nokia and Mastodon; *noki* is also Finnish for soot. Works with any Mastodon server.
 
 ## Structure
 

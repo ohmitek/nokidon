@@ -1,14 +1,17 @@
 // Mastodon-rajapinnan kutsut. Yksi pyynto kerrallaan.
-var OIKEUDET = "read write:statuses write:favourites";
+var OIKEUDET = "read write:statuses write:favourites write:media write:follows";
 var OSOITE = "urn:ietf:wg:oauth:2.0:oob";
 var uusi = null; // kesken oleva kirjautuminen
-var juurisivu = "koti"; // sivu, jolle keskustelusta palataan
-var polku = [];  // avattujen keskustelujen tunnukset
-var vastattava = "", kertatunnus = "", kohde = "", avattava = null;
+// Palaaminen: pinossa ovat edelliset sivut, nykyinen kertoo mita kullakin sivulla on ladattuna.
+var pino = [], nykyinen = { koti: "home" }, palaava = null, juurena = false, haettava = "home";
+var vastattava = "", kertatunnus = "", kohde = "", avattava = null, suhde = null;
 
 function lomake(o) {
     var r = [];
-    for (var k in o) r.push(encodeURIComponent(k) + "=" + encodeURIComponent(o[k]));
+    for (var k in o) {
+        var a = o[k] instanceof Array ? o[k] : [o[k]];
+        for (var i = 0; i < a.length; ++i) r.push(encodeURIComponent(k) + "=" + encodeURIComponent(a[i]));
+    }
     return r.join("&");
 }
 
@@ -20,7 +23,44 @@ function aloita() {
     tls.hae("tili", apu.lue("palvelin"), "/api/v1/accounts/verify_credentials", apu.lue("avain"));
 }
 
-function virhe(t) { tyossa = false; ilmoitus = t; }
+function virhe(t) {
+    if (palaava) { pino.push(palaava); palaava = null; voiPalata = true; }
+    juurena = false; tyossa = false; ilmoitus = t;
+}
+
+// Kutsutaan, kun uuden sivun sisalto on valmis.
+function siirry(s, t) {
+    if (juurena) pino = [];
+    else if (!palaava && !(sivu == s && nykyinen[s] == t)) pino.push({ sivu: sivu, tunnus: nykyinen[sivu] || "" });
+    juurena = false; palaava = null;
+    nykyinen[s] = t; sivu = s;
+    voiPalata = pino.length > 0;
+}
+
+function takaisin() {
+    if (tyossa) {
+        if (sivu == "kirjoita" || sivu == "liite") return;
+        tls.peru(); tyossa = false; juurena = false;
+    }
+    ilmoitus = ""; palaava = null;
+    if (sivu == "kuva") { sivu = kuvasivu.paluu; return; }
+    if (sivu == "valitse") { sivu = "kirjoita"; return; }
+    if (sivu == "liite") { sivu = "valitse"; return; }
+    var e = pino.pop() || { sivu: "koti", tunnus: "home" };
+    voiPalata = pino.length > 0;
+    if ((e.sivu != "koti" && e.sivu != "ketju" && e.sivu != "profiili") || nykyinen[e.sivu] == e.tunnus) { sivu = e.sivu; return; }
+    if (e.sivu == "koti") haeAikajana(e.tunnus, "");
+    else if (e.sivu == "ketju") avaa(e.tunnus);
+    else avaaProfiili(e.tunnus);
+    palaava = e;
+}
+
+// Vanhalla kirjautumisella ei ole uusia oikeuksia.
+function saako(oikeus) {
+    if ((" " + apu.lue("oikeudet") + " ").indexOf(" " + oikeus + " ") >= 0) return true;
+    ilmoitus = "Tämä vaatii uuden kirjautumisen: Valikko, Kirjaudu ulos ja kirjaudu uudelleen.";
+    return false;
+}
 
 function kirjaudu(palvelin) {
     var p = palvelin.replace(/^\s*(https?:\/\/)?/i, "").replace(/[\/\s].*$/, "").toLowerCase();
@@ -55,7 +95,7 @@ function annaKoodi(koodi) {
 }
 
 function tallenna() {
-    var ok = true, k = ["palvelin", "id", "salaisuus", "avain"];
+    var ok = true, k = ["palvelin", "id", "salaisuus", "avain", "oikeudet"];
     for (var i = 0; i < k.length; ++i) ok = apu.tallenna(k[i], uusi[k[i]] || "") && ok;
     uusi = null;
     kuuntelija.lopeta();
@@ -63,12 +103,16 @@ function tallenna() {
     aloita();
 }
 
-function haeKoti(vanhemmat) {
+// laji: home, local tai #aihe
+function haeAikajana(laji, vanhemmat, juureksi) {
+    haettava = laji; juurena = !!juureksi;
     tyossa = true; ilmoitus = "Haetaan...";
-    tls.hae(vanhemmat ? "lisaa" : "koti", apu.lue("palvelin"),
-            "/api/v1/timelines/home?limit=20" + (vanhemmat ? "&max_id=" + encodeURIComponent(vanhemmat) : ""),
-            apu.lue("avain"));
+    var o = laji == "home" ? "home?" : laji == "local" ? "public?local=true&" : "tag/" + encodeURIComponent(laji.substr(1)) + "?";
+    tls.hae(vanhemmat ? "lisaa" : "koti", apu.lue("palvelin"), "/api/v1/timelines/" + o + "limit=20"
+            + (vanhemmat ? "&max_id=" + encodeURIComponent(vanhemmat) : ""), apu.lue("avain"));
 }
+
+function haeKoti(vanhemmat) { haeAikajana(nykyinen.koti, vanhemmat); }
 
 function kirjauduUlos() {
     tyossa = true; ilmoitus = "Kirjaudutaan ulos...";
@@ -78,7 +122,9 @@ function kirjauduUlos() {
 
 function nollaa(t) {
     tausta.peru(); lukematta = 0; ilmoitukset.clear();
-    apu.unohdaKaikki(); kuvahaku.tyhjenna(); julkaisut.clear(); ketju.clear(); tililuettelo.clear(); polku = []; tyossa = false; sivu = "alku"; ilmoitus = t;
+    apu.unohdaKaikki(); kuvahaku.tyhjenna(); julkaisut.clear(); ketju.clear(); tililuettelo.clear();
+    profiilijulkaisut.clear(); hakutulokset.clear(); liitteet.clear();
+    pino = []; nykyinen = { koti: "home" }; palaava = null; juurena = false; voiPalata = false; aikajananLaji = "home"; tyossa = false; sivu = "alku"; ilmoitus = t;
 }
 
 function aika(iso) {
@@ -108,7 +154,7 @@ function rivi(s) {
     if (j.poll) for (i = 0; i < j.poll.options.length; ++i) liite.push("( ) " + j.poll.options[i].title);
     for (i = 0; i < j.mentions.length; ++i) maininnat.push(j.mentions[i].acct);
     return { rivi: s.id, tunnus: j.id, tehostaja: s.reblog ? apu.siivoa(nimi(s.account)) + " tehosti" : "",
-             nimi: apu.siivoa(nimi(j.account)), tili: "@" + j.account.acct, aika: aika(j.created_at),
+             nimi: apu.siivoa(nimi(j.account)), tili: "@" + j.account.acct, tiliId: j.account.id, aika: aika(j.created_at),
              varoitus: apu.siivoa(j.spoiler_text) || (j.sensitive && (liite.length || kuvat.length) ? "Arkaluonteista sisältöä" : ""),
              sisalto: apu.teksti(j.content), liitteet: apu.siivoa(liite.join("\n")), auki: false,
              kuvalista: kuvat.length ? JSON.stringify(kuvat) : "", naama: j.account.avatar_static || "",
@@ -124,15 +170,13 @@ function pyyda(tunnus, osoite) {
 }
 
 function avaa(tunnus) {
-    if (sivu == "koti" || sivu == "ilmoitukset") { polku = []; juurisivu = sivu; }
-    if (polku[polku.length - 1] != tunnus) polku.push(tunnus);
     kohde = tunnus;
     pyyda("julkaisu", "");
 }
 
 function tilit(tunnus, luettelo) {
     tililuettelo.clear();
-    kohde = tunnus;
+    kohde = tunnus; haettava = tunnus + luettelo;
     tilinakyma.otsikko = luettelo == "favourited_by" ? "Tykkääjät" : "Tehostajat";
     pyyda("tilit", "/" + luettelo + "?limit=80");
 }
@@ -168,7 +212,7 @@ function ilmoitusrivi(n) {
     var s = n.status, t = n.account, laji = n.type;
     if (laji == "mention" && s && s.in_reply_to_id && s.in_reply_to_account_id) laji = "vastaus";
     var teko = laji == "vastaus" ? "vastasi" : TEOT[laji] || "Ilmoitus: " + laji;
-    return { rivi: n.id, julkaisu: s ? s.id : "", osoite: t && /^https:/.test(t.url || "") ? t.url : "",
+    return { rivi: n.id, aihe: "", tiliId: t ? t.id : "", julkaisu: s ? s.id : "", osoite: t && /^https:/.test(t.url || "") ? t.url : "",
              otsikko: laji == "poll" || !t ? teko : apu.siivoa(nimi(t)) + " " + teko,
              naama: t ? t.avatar_static || "" : "", aika: aika(n.created_at),
              ote: s ? apu.siivoa(s.spoiler_text) || apu.teksti(s.content).replace(/\s+/g, " ").substr(0, 200) : t ? "@" + t.acct : "" };
@@ -179,18 +223,49 @@ function toimi(tunnus, teko) {
     tls.laheta("teko", apu.lue("palvelin"), "/api/v1/statuses/" + encodeURIComponent(tunnus) + "/" + teko, "", apu.lue("avain"));
 }
 
-function takaisin() {
-    if (tyossa) { if (sivu == "kirjoita") return; tls.peru(); tyossa = false; }
-    ilmoitus = "";
-    if (sivu == "ilmoitukset") sivu = "koti";
-    else if (sivu == "kuva") sivu = kuvasivu.paluu;
-    else if (sivu == "tilit") sivu = "ketju";
-    else if (sivu == "kirjoita") sivu = vastattava ? "ketju" : "koti";
-    else {
-        polku.pop();
-        if (polku.length) avaa(polku[polku.length - 1]);
-        else { ketju.clear(); sivu = juurisivu; }
-    }
+function avaaProfiili(tunnus) {
+    tyossa = true; ilmoitus = "Haetaan...";
+    tls.hae("profiili", apu.lue("palvelin"), "/api/v1/accounts/" + (tunnus == "oma"
+            ? "lookup?acct=" + encodeURIComponent(apu.lue("tili")) : encodeURIComponent(tunnus)), apu.lue("avain"));
+}
+
+function haeProfiilijulkaisut(tunnus, vanhemmat) {
+    tyossa = true; ilmoitus = "Haetaan...";
+    tls.hae(vanhemmat ? "profiiliLisaa" : "profiilijulkaisut", apu.lue("palvelin"), "/api/v1/accounts/" + encodeURIComponent(tunnus)
+            + "/statuses?exclude_replies=true&limit=20" + (vanhemmat ? "&max_id=" + encodeURIComponent(vanhemmat) : ""), apu.lue("avain"));
+}
+
+function asetaSuhde(r) {
+    profiilinakyma.seuranta = r.following ? "seuraat" : r.requested ? "pyydetty" : "ei";
+    profiilinakyma.seuraaSinua = !!r.followed_by;
+}
+
+function seuraa() {
+    if (!saako("write:follows")) return;
+    tyossa = true; ilmoitus = "Lähetetään...";
+    tls.laheta("seuraa", apu.lue("palvelin"), "/api/v1/accounts/" + encodeURIComponent(profiilinakyma.tunnus)
+               + (profiilinakyma.seuranta == "ei" ? "/follow" : "/unfollow"), "", apu.lue("avain"));
+}
+
+function haku(t) {
+    var q = t.replace(/^\s+|\s+$/g, "");
+    if (!q) { ilmoitus = "Kirjoita hakusana."; return; }
+    tyossa = true; ilmoitus = "Haetaan...";
+    tls.hae("haku", apu.lue("palvelin"), "/api/v2/search?resolve=true&limit=15&q=" + encodeURIComponent(q), apu.lue("avain"));
+}
+
+function valitseKuva() {
+    if (!saako("write:media")) return;
+    if (liitteet.count >= 4) { ilmoitus = "Julkaisuun mahtuu neljä kuvaa."; return; }
+    kuvaruudukko.model = valitsin.kuvat();
+    ilmoitus = kuvaruudukko.count ? "" : "Kuvia ei löytynyt.";
+    sivu = "valitse";
+}
+
+function lahetaKuva() {
+    if (!tls.lahetaKuva("media", apu.lue("palvelin"), "/api/v2/media", liitesivu.tiedosto, kuvaus.teksti, apu.lue("avain")))
+        virhe("Kuvaa ei voitu lukea.");
+    else ilmoitus = "Lähetetään kuvaa...";
 }
 
 function kirjoita(r) {
@@ -206,21 +281,26 @@ function kirjoita(r) {
     editori.vastausTeksti = r ? "Vastaus: " + r.nimi : "Uusi julkaisu";
     editori.nakyvyys = r ? r.nakyvyys : "public";
     editori.alusta(alku);
-    ilmoitus = ""; sivu = "kirjoita";
+    liitteet.clear();
+    ilmoitus = ""; siirry("kirjoita", "");
 }
 
 function julkaise(t) {
-    if (!t.replace(/\s/g, "")) { ilmoitus = "Kirjoita ensin jotain."; return; }
+    if (!t.replace(/\s/g, "") && !liitteet.count) { ilmoitus = "Kirjoita ensin jotain."; return; }
     var o = { status: t, visibility: editori.nakyvyys };
     if (vastattava) o.in_reply_to_id = vastattava;
     if (editori.varoitus) o.spoiler_text = editori.varoitus;
+    if (liitteet.count) {
+        o["media_ids[]"] = [];
+        for (var i = 0; i < liitteet.count; ++i) o["media_ids[]"].push(liitteet.get(i).tunnus);
+    }
     tyossa = true; ilmoitus = "Julkaistaan...";
     tls.laheta("julkaistu", apu.lue("palvelin"), "/api/v1/statuses", lomake(o), apu.lue("avain"), kertatunnus);
 }
 
 // Paivittaa saman julkaisun kaikissa luetteloissa.
 function paivita(s) {
-    var u = rivi(s), l = [julkaisut, ketju], k = ["tykatty", "tehostettu", "vastauksia", "tehostuksia", "tykkayksia"];
+    var u = rivi(s), l = [julkaisut, ketju, profiilijulkaisut], k = ["tykatty", "tehostettu", "vastauksia", "tehostuksia", "tykkayksia"];
     for (var a = 0; a < l.length; ++a)
         for (var i = 0; i < l[a].count; ++i)
             if (l[a].get(i).tunnus == u.tunnus)
@@ -254,7 +334,7 @@ function valmis(tunnus, http, vika, varmenneVirhe, runko) {
         haeKoti("");
         return;
     }
-    if (http != 200 || !d) {
+    if (http != 200 && !(tunnus == "media" && http == 202) || !d) {
         virhe("Palvelin vastasi " + http + (d && (d.error_description || d.error) ? ": " + (d.error_description || d.error) : ""));
         return;
     }
@@ -262,7 +342,7 @@ function valmis(tunnus, http, vika, varmenneVirhe, runko) {
         uusi.id = d.client_id; uusi.salaisuus = d.client_secret;
         tyossa = false; ilmoitus = ""; sivu = "koodi";
     } else if (tunnus == "avain") {
-        uusi.avain = d.access_token;
+        uusi.avain = d.access_token; uusi.oikeudet = d.scope || OIKEUDET;
         tallenna();
     } else if (tunnus == "julkaisu") {
         avattava = d;
@@ -272,12 +352,12 @@ function valmis(tunnus, http, vika, varmenneVirhe, runko) {
         var kaikki = d.ancestors.concat([avattava], d.descendants);
         for (var n = 0; n < kaikki.length && n < 100; ++n) ketju.append(rivi(kaikki[n]));
         keskustelu.avattu = avattava.id;
-        tyossa = false; ilmoitus = ""; sivu = "ketju";
+        tyossa = false; ilmoitus = ""; siirry("ketju", avattava.id);
         keskustelu.positionViewAtIndex(Math.min(d.ancestors.length, ketju.count - 1), ListView.Beginning);
     } else if (tunnus == "tilit") {
         for (var t = 0; t < d.length; ++t)
-            tililuettelo.append({ nimi: apu.siivoa(nimi(d[t])), tili: "@" + d[t].acct });
-        tyossa = false; ilmoitus = d.length ? "" : "Luettelo on tyhjä."; sivu = "tilit";
+            tililuettelo.append({ tiliId: d[t].id, nimi: apu.siivoa(nimi(d[t])), tili: "@" + d[t].acct });
+        tyossa = false; ilmoitus = d.length ? "" : "Luettelo on tyhjä."; siirry("tilit", haettava);
     } else if (tunnus == "ilmoitukset" || tunnus == "ilmoituksiaLisaa") {
         if (tunnus == "ilmoitukset") {
             ilmoitukset.clear(); ilmoituslista.positionViewAtIndex(0, ListView.Beginning);
@@ -285,16 +365,60 @@ function valmis(tunnus, http, vika, varmenneVirhe, runko) {
         }
         for (var q = 0; q < d.length; ++q) ilmoitukset.append(ilmoitusrivi(d[q]));
         ilmoituslista.loppu = d.length == 0;
-        tyossa = false; ilmoitus = ilmoitukset.count ? "" : "Ei ilmoituksia."; sivu = "ilmoitukset";
+        tyossa = false; ilmoitus = ilmoitukset.count ? "" : "Ei ilmoituksia."; siirry("ilmoitukset", "");
     } else if (tunnus == "teko") {
         paivita(d);
         tyossa = false; ilmoitus = "";
     } else if (tunnus == "julkaistu") {
-        editori.alusta("");
-        if (vastattava) avaa(vastattava);
-        else { sivu = "koti"; haeKoti(""); }
+        editori.alusta(""); liitteet.clear();
+        tyossa = false;
+        // Haetaan edellinen sivu uudelleen, jotta uusi julkaisu nakyy.
+        if (vastattava) { nykyinen.ketju = ""; takaisin(); }
+        else { takaisin(); haeKoti(""); }
+    } else if (tunnus == "media") {
+        liitteet.append({ tunnus: d.id, tiedosto: liitesivu.tiedosto });
+        tyossa = false; ilmoitus = ""; sivu = "kirjoita";
+    } else if (tunnus == "profiili") {
+        avattava = d;
+        if (d.acct == apu.lue("tili")) { suhde = null; haeProfiilijulkaisut(d.id, ""); return; }
+        tls.hae("suhde", apu.lue("palvelin"), "/api/v1/accounts/relationships?id[]=" + encodeURIComponent(d.id), apu.lue("avain"));
+    } else if (tunnus == "suhde") {
+        suhde = d[0] || {};
+        haeProfiilijulkaisut(avattava.id, "");
+    } else if (tunnus == "seuraa") {
+        asetaSuhde(d);
+        tyossa = false; ilmoitus = "";
+    } else if (tunnus == "profiilijulkaisut" || tunnus == "profiiliLisaa") {
+        if (tunnus == "profiilijulkaisut") {
+            var p = avattava, v = profiilinakyma;
+            profiilijulkaisut.clear();
+            v.tunnus = p.id; v.nimi = apu.siivoa(nimi(p)); v.tili = "@" + p.acct; v.naama = p.avatar_static || "";
+            v.esittely = apu.teksti(p.note || ""); v.osoite = /^https:/.test(p.url || "") ? p.url : "";
+            v.luvut = p.statuses_count + " julkaisua   " + p.following_count + " seurattua   " + p.followers_count + " seuraajaa";
+            if (suhde) asetaSuhde(suhde); else { v.seuranta = ""; v.seuraaSinua = false; }
+        }
+        for (var c = 0; c < d.length; ++c) profiilijulkaisut.append(rivi(d[c]));
+        profiilinakyma.loppu = d.length == 0;
+        tyossa = false; ilmoitus = ""; siirry("profiili", profiilinakyma.tunnus);
+        if (tunnus == "profiilijulkaisut") { profiilinakyma.alussa = true; ylosajastin.start(); }
+    } else if (tunnus == "haku") {
+        hakutulokset.clear();
+        var x;
+        for (x = 0; x < d.accounts.length; ++x)
+            hakutulokset.append({ rivi: "", aihe: "", tiliId: d.accounts[x].id, julkaisu: "", osoite: "", aika: "",
+                otsikko: apu.siivoa(nimi(d.accounts[x])), naama: d.accounts[x].avatar_static || "", ote: "@" + d.accounts[x].acct });
+        for (x = 0; x < d.hashtags.length; ++x)
+            hakutulokset.append({ rivi: "", aihe: "#" + d.hashtags[x].name, tiliId: "", julkaisu: "", osoite: "", aika: "",
+                otsikko: "#" + d.hashtags[x].name, naama: "", ote: "" });
+        for (x = 0; x < d.statuses.length; ++x) {
+            var h = d.statuses[x];
+            hakutulokset.append({ rivi: "", aihe: "", tiliId: h.account.id, julkaisu: h.id, osoite: "", aika: aika(h.created_at),
+                otsikko: apu.siivoa(nimi(h.account)), naama: h.account.avatar_static || "",
+                ote: apu.siivoa(h.spoiler_text) || apu.teksti(h.content).replace(/\s+/g, " ").substr(0, 200) });
+        }
+        tyossa = false; ilmoitus = hakutulokset.count ? "" : "Ei tuloksia.";
     } else {
-        if (tunnus == "koti") { julkaisut.clear(); lista.positionViewAtBeginning(); }
+        if (tunnus == "koti") { julkaisut.clear(); lista.positionViewAtBeginning(); aikajananLaji = haettava; siirry("koti", haettava); }
         for (var i = 0; i < d.length; ++i) julkaisut.append(rivi(d[i]));
         loppu = d.length == 0;
         tyossa = false; ilmoitus = julkaisut.count ? "" : "Aikajana on tyhjä.";

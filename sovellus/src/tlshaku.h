@@ -31,6 +31,9 @@ public:
     Q_INVOKABLE QString satunnainen();
     QByteArray viimeRunko() const { return m_runko; } // kuvia varten, voimassa valmis-signaalin ajan
     int kattelyja() const { return m_kattelyja; }
+    // Pienentaa ja lahettaa kuvatiedoston. Palauttaa false, jos kuvaa ei voi lukea.
+    Q_INVOKABLE bool lahetaKuva(const QString &tunnus, const QString &palvelin, const QString &polku,
+                                const QString &tiedosto, const QString &kuvaus, const QString &avain);
     // Hakee ilman palvelimen oikeaa juurivarmennetta: yhteyden PITAA epaonnistua varmenteeseen.
     Q_INVOKABLE void tarkistaVarmennus(const QString &tunnus, const QString &palvelin);
 signals:

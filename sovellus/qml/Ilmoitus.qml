@@ -5,9 +5,11 @@ Item {
     width: ListView.view.width; height: Math.max(40, tekstit.height) + 21
     MouseArea {
         anchors.fill: parent; enabled: !tyossa
-        onClicked: { if (julkaisu != "") juuri.avaa(julkaisu); else if (osoite != "") apu.avaaSelain(osoite); }
+        onClicked: { if (aihe != "") juuri.avaaAihe(aihe); else if (julkaisu != "") juuri.avaa(julkaisu); else if (tiliId != "") juuri.avaaProfiili(tiliId); else if (osoite != "") apu.avaaSelain(osoite); }
     }
-    Kuva { id: naamakuva; x: 14; y: 10; width: 40; height: 40; osoite: naama }
+    Kuva { id: naamakuva; x: 14; y: 10; width: 40; height: 40; osoite: naama; visible: aihe == ""
+        MouseArea { anchors.fill: parent; enabled: !tyossa && tiliId != ""; onClicked: juuri.avaaProfiili(tiliId) }
+    }
     Column {
         id: tekstit
         anchors { left: naamakuva.right; leftMargin: 10; right: parent.right; rightMargin: 14 }

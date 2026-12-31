@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" baseProfile="tiny" width="88" height="88" viewBox="0 0 88 88">
+<path fill="#6364ff" d="M18,4 H70 C78,4 84,10 84,18 V56 C84,64 78,70 70,70 H44 L26,85 V70 H18 C10,70 4,64 4,56 V18 C4,10 10,4 18,4 Z"/>
+<path fill="#ffffff" d="M18,18 H42 V26 H27 V33 H40 V41 H27 V48 H42 V56 H18 Z"/>
+<path fill="#ffffff" d="M47,18 H72 V26 L60,56 H50 L62,26 H47 Z"/>
+</svg>

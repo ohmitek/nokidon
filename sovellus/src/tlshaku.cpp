@@ -1,5 +1,6 @@
 #include "tlshaku.h"
 #include "juurivarmenteet.h"
+#include "kuvavalitsin.h"
 #include <QDateTime>
 #include <QList>
 #include "mbedtls/error.h"
@@ -124,7 +125,7 @@ static QByteArray siisti(const QString &t)
 static QByteArray otsakkeet(const char *metodi, const QString &palvelin, const QString &polku)
 {
     return QByteArray(metodi) + ' ' + siisti(polku) + " HTTP/1.1\r\nHost: " + siisti(palvelin)
-         + "\r\nUser-Agent: E7don/0.6.1\r\nAccept: application/json\r\nConnection: keep-alive\r\n";
+         + "\r\nUser-Agent: E7don/0.7\r\nAccept: application/json\r\nConnection: keep-alive\r\n";
 }
 
 void TlsHaku::hae(const QString &tunnus, const QString &palvelin, const QString &polku, const QString &avain)
@@ -146,6 +147,24 @@ void TlsHaku::laheta(const QString &tunnus, const QString &palvelin, const QStri
         p += "Idempotency-Key: " + siisti(kertatunnus) + "\r\n";
     aloita(tunnus, palvelin, p + "Content-Type: application/x-www-form-urlencoded\r\nContent-Length: "
            + QByteArray::number(d.size()) + "\r\n\r\n" + d, true);
+}
+
+bool TlsHaku::lahetaKuva(const QString &tunnus, const QString &palvelin, const QString &polku,
+                         const QString &tiedosto, const QString &kuvaus, const QString &avain)
+{
+    const QByteArray kuva = Kuvavalitsin::valmistele(tiedosto);
+    if (kuva.isEmpty() || m_kaynnissa)
+        return false;
+    const QByteArray raja = "E7don" + satunnainen().toLatin1();
+    QByteArray d;
+    if (!kuvaus.isEmpty())
+        d += "--" + raja + "\r\nContent-Disposition: form-data; name=\"description\"\r\n\r\n" + kuvaus.toUtf8() + "\r\n";
+    d += "--" + raja + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"kuva.jpg\"\r\n"
+         "Content-Type: image/jpeg\r\n\r\n" + kuva + "\r\n--" + raja + "--\r\n";
+    aloita(tunnus, palvelin, otsakkeet("POST", palvelin, polku) + "Authorization: Bearer " + siisti(avain)
+           + "\r\nContent-Type: multipart/form-data; boundary=" + raja + "\r\nContent-Length: "
+           + QByteArray::number(d.size()) + "\r\n\r\n" + d, true);
+    return true;
 }
 
 void TlsHaku::peru()
@@ -189,7 +208,7 @@ void TlsHaku::aloita(const QString &tunnus, const QString &palvelin, const QByte
     m_data.clear();
     m_runko.clear();
     m_kello.start();
-    m_ajastin.start(45000);
+    m_ajastin.start(45000 + m_pyynto.size() / 5); // iso kuva saa lisaaikaa
     if (m_alustus) {
         lopeta(0, virheteksti(m_alustus));
         return;
@@ -428,7 +447,7 @@ void TlsHaku::socketVirhe()
 void TlsHaku::aikakatkaisu()
 {
     if (m_kaynnissa)
-        lopeta(0, QString::fromLatin1("Aikakatkaisu (45 s)"));
+        lopeta(0, QString::fromLatin1("Aikakatkaisu"));
 }
 
 void TlsHaku::lopeta(int http, const QString &virhe, const QString &varmenneVirhe, const QByteArray &runko, bool pysyy)

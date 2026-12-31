@@ -15,7 +15,10 @@ Item {
         Teksti { visible: raaka != ""; raaka: tehostaja; color: "#9a9ab8"; font.pixelSize: 15; width: parent.width; clip: true }
         Item {
             width: parent.width; height: 40
-            Kuva { id: naamakuva; width: 40; height: 40; osoite: naama }
+            Kuva {
+                id: naamakuva; width: 40; height: 40; osoite: naama
+                MouseArea { anchors.fill: parent; enabled: !tyossa; onClicked: juuri.avaaProfiili(tiliId) }
+            }
             Column {
                 anchors { left: naamakuva.right; leftMargin: 10; right: milloin.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
                 Teksti { raaka: pysty ? nimi : nimi + "  " + tili; color: "#a9aaff"; font.pixelSize: 18; font.bold: true; width: parent.width; clip: true }

@@ -7,13 +7,13 @@ import urllib.parse
 import urllib.request
 import webbrowser
 
-OIKEUDET = "read write:statuses write:favourites"
+OIKEUDET = "read write:statuses write:favourites write:media write:follows"
 OSOITE = "urn:ietf:wg:oauth:2.0:oob"
 
 
 def laheta(palvelin, polku, **tiedot):
     p = urllib.request.Request(f"https://{palvelin}{polku}", urllib.parse.urlencode(tiedot).encode(),
-                               {"User-Agent": "E7don/0.3"})
+                               {"User-Agent": "E7don/0.7"})
     with urllib.request.urlopen(p, timeout=30) as v:
         return json.load(v)
 
@@ -34,5 +34,6 @@ tiedosto = os.path.expanduser("~/e7don.txt")
 if os.path.exists(tiedosto):
     os.remove(tiedosto)
 with os.fdopen(os.open(tiedosto, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
-    json.dump(dict(palvelin=palvelin, id=s["client_id"], salaisuus=s["client_secret"], avain=t["access_token"]), f)
+    json.dump(dict(palvelin=palvelin, id=s["client_id"], salaisuus=s["client_secret"], avain=t["access_token"],
+                   oikeudet=t.get("scope", OIKEUDET)), f)
 print(f"Siirrä {tiedosto} puhelimen Installs-kansioon ja poista se sitten tietokoneelta.")

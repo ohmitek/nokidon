@@ -1,4 +1,5 @@
 // Ajaa puhelimen QML:n tietokoneella valepalvelinta vasten: uitesti QML-KANSIO AIKAJANA.json KUVAKANSIO
+#include <QBuffer>
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
@@ -16,6 +17,7 @@
 #include "apu.h"
 #include "kuuntelija.h"
 #include "kuvahaku.h"
+#include "kuvavalitsin.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -51,6 +53,14 @@ public:
             }
             vastaa(t, 200, QString::fromUtf8(QJsonDocument(l).toJson()));
         }
+        else if (t == "profiili") {
+            QJsonObject o = julkaisu(2)["account"].toObject();
+            if (polku.contains("lookup")) o["acct"] = "mina";
+            vastaa(t, 200, json(o));
+        }
+        else if (t == "suhde") vastaa(t, 200, "[{\"following\":false,\"followed_by\":true}]");
+        else if (t == "haku") vastaa(t, 200, json(QJsonObject{{"accounts", QJsonArray{julkaisu(1)["account"]}},
+            {"hashtags", QJsonArray{QJsonObject{{"name", "nokia"}}}}, {"statuses", QJsonArray{julkaisu(3)}}}));
         else if (t == "tilit") vastaa(t, 200, QString::fromUtf8("[{\"display_name\":\"Matti \xF0\x9F\x98\x80\",\"username\":\"m\",\"acct\":\"m@x.fi\"}]"));
         else vastaa(t, 200, aikajana);
     }
@@ -61,7 +71,16 @@ public:
         QJsonObject o = julkaisu(0);
         if (polku.endsWith("/favourite")) { o["favourited"] = true; o["favourites_count"] = 7; }
         vastaa(t, 200, t == "sovellus" ? "{\"client_id\":\"ID\",\"client_secret\":\"SAL\"}"
-                     : t == "avain" ? "{\"access_token\":\"AVAIN\"}" : t == "teko" || t == "julkaistu" ? json(o) : "{}");
+                     : t == "avain" ? "{\"access_token\":\"AVAIN\",\"scope\":\"read write:follows write:media\"}" : t == "seuraa" ? "{\"following\":true,\"followed_by\":true}" : t == "teko" || t == "julkaistu" ? json(o) : "{}");
+    }
+    QByteArray viimeKuva;
+    Q_INVOKABLE bool lahetaKuva(const QString &t, const QString &, const QString &polku, const QString &tiedosto,
+                                const QString &kuvaus, const QString &avain)
+    {
+        viimeKuva = Kuvavalitsin::valmistele(tiedosto); viimePolku = polku; viimeLomake = kuvaus; viimeAvain = avain;
+        if (viimeKuva.isEmpty()) return false;
+        vastaa(t, 202, "{\"id\":\"77\",\"url\":null}");
+        return true;
     }
     Q_INVOKABLE void tarkistaVarmennus(const QString &t, const QString &)
     { varmennusRikki ? vastaa(t, 200, "{}") : vastaa(t, 0, "", "x", "ei luotettu"); }
@@ -90,7 +109,21 @@ int main(int c, char **v)
     int haettu = 0, epaonnistui = 0;
     QObject::connect(&kuvahaku, &Kuvahaku::haettu, [&](const QString &o, const QString &t) {
         ++(t.isEmpty() ? epaonnistui : haettu); if (t.isEmpty()) printf("kuvaa ei saatu: %s\n", qPrintable(o)); });
+    // Isosta kuvasta EXIF-suunnalla 6 (kierra 90 astetta myotapaivaan): vasen puoli punainen.
+    QDir().mkpath(k.path() + "/puhelin/Camera");
+    {
+        QImage i(2000, 1000, QImage::Format_RGB32); i.fill(Qt::blue);
+        for (int y = 0; y < 1000; ++y) for (int x = 0; x < 1000; ++x) i.setPixel(x, y, 0xffff0000);
+        QByteArray j; QBuffer b(&j); b.open(QIODevice::WriteOnly); i.save(&b, "JPG", 90);
+        const QByteArray exif = QByteArray::fromHex("ffe1002245786966000049492a00080000000100120103000100000006000000000000000000").left(36);
+        j.insert(2, exif);
+        QFile w(k.path() + "/puhelin/Camera/\xC3\xA4 kuva.jpg"); w.open(QIODevice::WriteOnly); w.write(j); w.close();
+        i.save(k.path() + "/puhelin/toinen.png");
+        QFile rikki(k.path() + "/rikki.jpg"); rikki.open(QIODevice::WriteOnly); rikki.write("roskaa");
+    }
+    Kuvavalitsin valitsin(QStringList() << k.path() + "/puhelin" << "/olematon");
     QQuickView n;
+    n.rootContext()->setContextProperty("valitsin", &valitsin);
     n.rootContext()->setContextProperty("kuuntelija", &kuuntelija);
     int varoituksia = 0;
     QObject::connect(n.engine(), &QQmlEngine::warnings, [&](const QList<QQmlError> &l) {
@@ -182,9 +215,9 @@ int main(int c, char **v)
     tarkista(sivu() == "kirjoita" && alku.startsWith("@") && !alku.contains("@mina "), "vastaus mainitsee kirjoittajan");
     js("syotto.text = syotto.text + 'Hei & moi ä'"); kuva("9-vastaus");
     js("L.julkaise(syotto.text)"); odota(500);
-    tarkista(sivu() == "ketju" && js("L.polku.length").toInt() == 1 && js("syotto.text").toString().isEmpty(), "vastaus julkaistaan");
+    tarkista(sivu() == "ketju" && js("L.pino.length").toInt() == 1 && js("syotto.text").toString().isEmpty(), "vastaus julkaistaan");
     tarkista(tls.viimeLomake.contains("in_reply_to_id=") && tls.viimeLomake.contains("Hei%20%26%20moi%20%C3%A4") && tls.viimeKerta == "abc123", "vastauksen tiedot");
-    js("L.takaisin()"); tarkista(sivu() == "koti", "takaisin aikajanalle");
+    js("L.takaisin()"); tarkista(sivu() == "koti" && !r->property("voiPalata").toBool(), "takaisin aikajanalle");
     tarkista(r->property("lukematta").toInt() == 3, "lukemattomat nakyvat"); kuva("11-koti");
     js("L.haeIlmoitukset('')"); odota(1500);
     tarkista(sivu() == "ilmoitukset" && js("ilmoitukset.count").toInt() == 5 && js("ilmoitukset.get(3).otsikko").toString() == QString::fromUtf8("Kysely päättyi"), "ilmoitukset nakyvat"); kuva("12-ilmoitukset");
@@ -194,6 +227,42 @@ int main(int c, char **v)
     js("L.takaisin()"); tarkista(sivu() == "ilmoitukset", "takaisin ilmoituksiin");
     js("L.takaisin()"); tarkista(sivu() == "koti", "ilmoituksista aikajanalle");
     js("L.kirjoita(null)"); js("L.julkaise('  ')"); tarkista(sivu() == "kirjoita" && !r->property("tyossa").toBool(), "tyhjaa ei julkaista");
+    // Kuvan liittaminen
+    js("L.valitseKuva()"); odota(600);
+    tarkista(sivu() == "valitse" && js("kuvaruudukko.count").toInt() == 2, "puhelimen kuvat loytyvat"); kuva("13-valitse");
+    js("liitesivu.tiedosto = valitsin.kuvat().filter(function(x) { return /jpg$/.test(x); })[0]; kuvaus.teksti = 'Kuvaus ä'; sivu = 'liite'"); odota(500); kuva("14-liite");
+    js("liitenappi.painettu()"); odota(900);
+    tarkista(sivu() == "kirjoita" && js("liitteet.count").toInt() == 1 && tls.viimeLomake == QString::fromUtf8("Kuvaus ä"), "kuva liitetaan");
+    const QImage lahetetty = QImage::fromData(tls.viimeKuva);
+    tarkista(lahetetty.size() == QSize(640, 1280) && qRed(lahetetty.pixel(320, 200)) > 200 && qBlue(lahetetty.pixel(320, 1100)) > 200, "kuva pienenee ja kaantyy oikein");
+    tarkista(!tls.viimeKuva.contains("Exif"), "metatiedot poistuvat"); odota(300); kuva("15-liitetty");
+    js("L.julkaise('')"); odota(500);
+    tarkista(sivu() == "koti" && tls.viimeLomake.contains("media_ids%5B%5D=77") && js("liitteet.count").toInt() == 0, "kuva julkaistaan ilman tekstia");
+    tarkista(Kuvavalitsin::valmistele(QUrl::fromLocalFile(k.path() + "/rikki.jpg").toString()).isEmpty(), "rikkinainen kuva torjutaan");
+    // Paikallinen, valikko, profiili, haku ja aihe
+    js("valikko.visible = true"); kuva("16-valikko"); js("valikko.visible = false");
+    js("L.haeAikajana('local','',true)"); odota();
+    tarkista(tls.viimePolku.contains("public?local=true") && !r->property("voiPalata").toBool() && r->property("aikajananLaji") == "local", "paikallinen aikajana"); kuva("17-paikallinen");
+    js("L.haeAikajana('home','',true)"); odota();
+    js("juuri.avaaProfiili('5')"); odota(1500);
+    tarkista(sivu() == "profiili" && js("profiilinakyma.seuranta").toString() == "ei" && js("profiilijulkaisut.count").toInt() == maara, "profiili avautuu");
+    tarkista(js("profiilinakyma.ylaosa > 100 && profiilinakyma.contentY == -profiilinakyma.ylaosa").toBool(), "profiilin tiedot nakyvat ylhaalla");
+    kuva("18-profiili");
+    js("vierita(profiilinakyma, 200); vierita(profiilinakyma, -200); vierita(profiilinakyma, -200)");
+    tarkista(js("profiilinakyma.contentY == -profiilinakyma.ylaosa").toBool(), "nappaimilla paasee takaisin ylos");
+    js("L.seuraa()"); odota(); tarkista(js("profiilinakyma.seuranta").toString() == "seuraat" && tls.viimePolku.endsWith("/follow"), "seuraaminen");
+    js("juuri.avaa(profiilijulkaisut.get(0).tunnus)"); odota(300); tarkista(sivu() == "ketju", "profiilista keskusteluun");
+    js("L.takaisin()"); tarkista(sivu() == "profiili", "takaisin profiiliin");
+    js("L.takaisin()"); tarkista(sivu() == "koti", "profiilista aikajanalle");
+    js("L.avaaProfiili('oma')"); odota(300); tarkista(js("profiilinakyma.seuranta").toString().isEmpty(), "omaa profiilia ei voi seurata"); js("L.takaisin()");
+    js("L.siirry('haku','')"); js("hakukentta.teksti = 'nokia'; L.haku(' nokia ä ')"); odota(1200);
+    tarkista(js("hakutulokset.count").toInt() == 3 && tls.viimePolku.endsWith("q=nokia%20%C3%A4"), "haku"); kuva("19-haku");
+    js("juuri.avaaAihe('#nokia')"); odota(); tarkista(sivu() == "koti" && tls.viimePolku.contains("tag/nokia?") && r->property("voiPalata").toBool(), "aihe avautuu"); kuva("20-aihe");
+    js("L.takaisin()"); tarkista(sivu() == "haku", "aiheesta hakuun");
+    js("L.takaisin()"); odota(); tarkista(sivu() == "koti" && r->property("aikajananLaji") == "home" && !r->property("voiPalata").toBool(), "hausta kotiaikajanalle");
+    // Vanha kirjautuminen ilman uusia oikeuksia
+    apu.tallenna("oikeudet", ""); js("L.kirjoita(null)"); js("L.valitseKuva()");
+    tarkista(sivu() == "kirjoita" && r->property("ilmoitus").toString().contains("uuden kirjautumisen"), "vanha kirjautuminen ohjataan uusimaan");
     js("L.takaisin()");
     tls.vanhentunut = true; js("L.haeKoti('')"); odota();
     tarkista(sivu() == "alku" && apu.lue("avain").isEmpty(), "vanhentunut avain poistetaan"); kuva("6-vanhentunut");

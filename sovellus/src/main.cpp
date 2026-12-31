@@ -6,6 +6,7 @@
 #include "apu.h"
 #include "kuuntelija.h"
 #include "kuvahaku.h"
+#include "kuvavalitsin.h"
 #include "tlshaku.h"
 
 int main(int argc, char *argv[])
@@ -15,7 +16,9 @@ int main(int argc, char *argv[])
     TlsHaku tls;
     TlsHaku tausta; // ilmoitusten tarkistus ei saa estaa kayttajan omia hakuja
     Kuvahaku kuvahaku(Kuvahaku::oletuskansio());
+    Kuvavalitsin valitsin(Kuvavalitsin::oletuskansiot());
     QDeclarativeView nakyma;
+    nakyma.rootContext()->setContextProperty(QString::fromLatin1("valitsin"), &valitsin);
     nakyma.rootContext()->setContextProperty(QString::fromLatin1("kuvahaku"), &kuvahaku);
     Kuuntelija kuuntelija;
     kuuntelija.asetaIkkuna(&nakyma);

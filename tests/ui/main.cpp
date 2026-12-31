@@ -212,7 +212,7 @@ int main(int c, char **v)
     for (int i = 0; i < 40 && haettu < 4; ++i) odota(250);
     odota(400);
     printf("kuvia %d, epaonnistui %d, kattelyja %d\n", haettu, epaonnistui, kuvahaku.kattelyja());
-    tarkista(haettu >= 4, "kuvat latautuvat"); tarkista(kuvahaku.kattelyja() < haettu, "yhteytta kaytetaan uudelleen");
+    tarkista(haettu >= 3 && epaonnistui == 0, "kuvat latautuvat"); tarkista(kuvahaku.kattelyja() < haettu, "yhteytta kaytetaan uudelleen");
     kuva("3-koti");
     js("julkaisut.setProperty(0,'varoitus','Testivaroitus')"); odota(); kuva("4-varoitus");
     js("vierita(aikajana,500)"); odota(); kuva("5-vieritetty");

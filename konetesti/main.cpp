@@ -22,8 +22,8 @@ int main(int c, char **v)
         const QString odotus = v[i + 2];
         const bool ok = odotus == "ok" ? http == 200 && !runko.isEmpty()
                       : odotus == "luvaton" ? http == 401 : http == 0 && !varm.isEmpty();
-        printf("%s %s: http=%d %s | %s | %s | %d ms\n", ok ? "PASS" : "FAIL", v[i], http,
-               qPrintable(virhe), qPrintable(varm), qPrintable(salaus), ms);
+        printf("%s %s: http=%d %s | %s | %s | %d ms | kattelyja %d\n", ok ? "PASS" : "FAIL", v[i], http,
+               qPrintable(virhe), qPrintable(varm), qPrintable(salaus), ms, h.kattelyja());
         virheita += !ok;
         i += 3;
         if (i < c)

@@ -4,7 +4,7 @@ Mastodon-sovellus Nokia E7:lle (Symbian Belle, Reborn).
 
 ## Rakenne
 
-- `sovellus/` – sovellus (Qt/QML, HTTPS: mbedTLS 3.6.8)
+- `sovellus/` – sovellus (Qt/QML, HTTPS: mbedTLS 3.6.8, WebP: libwebp 1.6.0)
 - `konetesti/` – testit tietokoneella: `./konetesti/aja.sh KANSIO`
 - `kaanna.sh` – kääntää `.sis`-paketin Dockerissa: `./kaanna.sh sovellus`
 - `emojit.py` – tekee emojikuvat
@@ -12,7 +12,7 @@ Mastodon-sovellus Nokia E7:lle (Symbian Belle, Reborn).
 
 ## Toiminta
 
-Kotiaikajana, keskustelut, julkaiseminen, vastaukset, tykkäykset ja tehostukset.
+Kotiaikajana, kuvat, keskustelut, julkaiseminen, vastaukset, tykkäykset ja tehostukset.
 
 Näppäimet: ylös/alas vierittää, R päivittää, N kirjoittaa, askelpalautin palaa.
 

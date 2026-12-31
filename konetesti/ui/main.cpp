@@ -14,6 +14,7 @@
 #include <cstdio>
 #include "apu.h"
 #include "kuuntelija.h"
+#include "kuvahaku.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -73,6 +74,10 @@ int main(int c, char **v)
     ValeTls tls;
     QFile f(v[2]); f.open(QIODevice::ReadOnly); tls.aikajana = QString::fromUtf8(f.readAll());
     Kuuntelija kuuntelija;
+    Kuvahaku kuvahaku(k.path() + "/kuvat");
+    int haettu = 0, epaonnistui = 0;
+    QObject::connect(&kuvahaku, &Kuvahaku::haettu, [&](const QString &o, const QString &t) {
+        ++(t.isEmpty() ? epaonnistui : haettu); if (t.isEmpty()) printf("kuvaa ei saatu: %s\n", qPrintable(o)); });
     QQuickView n;
     n.rootContext()->setContextProperty("kuuntelija", &kuuntelija);
     int varoituksia = 0;
@@ -80,6 +85,7 @@ int main(int c, char **v)
         for (const QQmlError &e : l) { if (e.description().contains("Implicitly defined onFoo")) continue; // Qt 4 vaatii taman muodon
             printf("QML: %s\n", qPrintable(e.toString())); ++varoituksia; } });
     n.rootContext()->setContextProperty("apu", &apu);
+    n.rootContext()->setContextProperty("kuvahaku", &kuvahaku);
     n.rootContext()->setContextProperty("tls", &tls);
     n.setResizeMode(QQuickView::SizeRootObjectToView);
     n.resize(640, 360);
@@ -117,14 +123,22 @@ int main(int c, char **v)
     tarkista(apu.lue("avain") == "AVAIN" && apu.lue("tili") == "mina", "koodi vaihtuu avaimeksi");
     tarkista(sivu() == "koti" && tls.viimeAvain == "AVAIN", "kotiaikajana haetaan avaimella");
     const int maara = js("julkaisut.count").toInt();
-    tarkista(maara > 0, "julkaisut nakyvat"); kuva("3-koti");
+    tarkista(maara > 0, "julkaisut nakyvat");
+    for (int i = 0; i < 40 && haettu < 4; ++i) odota(250);
+    odota(400);
+    printf("kuvia %d, epaonnistui %d, kattelyja %d\n", haettu, epaonnistui, kuvahaku.kattelyja());
+    tarkista(haettu >= 4, "kuvat latautuvat"); tarkista(kuvahaku.kattelyja() < haettu, "yhteytta kaytetaan uudelleen");
+    kuva("3-koti");
     js("julkaisut.setProperty(0,'varoitus','Testivaroitus')"); odota(); kuva("4-varoitus");
     js("vierita(aikajana,500)"); odota(); kuva("5-vieritetty");
     js("L.haeKoti(julkaisut.get(julkaisut.count-1).tunnus)"); odota();
     tarkista(js("julkaisut.count").toInt() == 2 * maara && tls.viimePolku.contains("max_id="), "vanhemmat lisataan loppuun");
     js("julkaisut.setProperty(0,'varoitus','')");
     js("juuri.avaa(julkaisut.get(0).tunnus)"); odota(300);
-    tarkista(sivu() == "ketju" && js("ketju.count").toInt() == 4, "keskustelu avautuu"); kuva("7-ketju");
+    tarkista(sivu() == "ketju" && js("ketju.count").toInt() == 4, "keskustelu avautuu"); odota(1500); kuva("7-ketju");
+    js("var o = JSON.parse(julkaisut.get(0).kuvalista)[0]; juuri.naytaKuva(o.osoite, 'Kuvan kuvausteksti')"); odota(600);
+    tarkista(sivu() == "kuva", "kuva avautuu"); kuva("10-kuva");
+    js("L.takaisin()"); tarkista(sivu() == "ketju", "kuvasta takaisin");
     js("juuri.toimi(julkaisut.get(0).tunnus,'favourite')"); odota();
     tarkista(js("ketju.get(1).tykatty && julkaisut.get(0).tykatty && ketju.get(1).tykkayksia == 7").toBool(), "tykkays paivittyy");
     js("juuri.tilit('1','favourited_by')"); odota(); tarkista(sivu() == "tilit", "tykkaajat avautuvat"); kuva("8-tilit");
@@ -147,6 +161,15 @@ int main(int c, char **v)
     tarkista(e.contains("a&lt;b") && e.contains("1f44d.png") && e.contains("1f1eb-1f1ee.png") && e.contains("2764.png") && !e.contains("1f3fd") && e.endsWith(" 1"), "emojit kuviksi");
     tarkista(Apu::emojit("Tavallinen 123 #teksti \xC3\xA4").isEmpty(), "tavallinen teksti ennallaan");
     tarkista(Apu::siivoa(QString::fromUtf8("\xF0\x9D\x97\xAF\xE2\x80\x8B!")) == "b!", "koristekirjaimet");
+    for (const char *nimi : {"a", "b"}) {
+        QFile w(QString(v[3]) + "/" + nimi + ".webp"); w.open(QIODevice::ReadOnly);
+        const QImage i = QImage::fromData(Kuvahaku::muunna(w.readAll()));
+        const QColor vari = i.pixelColor(30, 20);
+        tarkista(i.size() == QSize(60, 40) && (*nimi == 'a' ? vari.red() > 240 && vari.blue() < 15 : vari.blue() > 240 && qAbs(vari.alpha() - 128) < 4), "WebP muuntuu");
+    }
+    tarkista(Kuvahaku::muunna("RIFFxxxxWEBProskaa").isEmpty() && Kuvahaku::muunna("<svg/>").isEmpty() && Kuvahaku::muunna("").isEmpty(), "viallinen kuva hylataan");
+    tarkista(kuvahaku.hae("http://x.fi/a.png").isEmpty() && kuvahaku.hae("file:///etc/passwd").isEmpty(), "vain https-kuvat");
+    tarkista(QDir(k.path() + "/kuvat").entryList(QDir::Files).isEmpty(), "uloskirjaus tyhjentaa kuvat");
     tarkista(varoituksia == 0, "ei QML-varoituksia");
     return virheita ? 1 : 0;
 }

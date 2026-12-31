@@ -47,7 +47,8 @@ extern "C" mbedtls_ms_time_t mbedtls_ms_time(void)
 
 TlsHaku::TlsHaku(QObject *parent)
     : QObject(parent), m_alustus(0), m_juuria(0), m_kaynnissa(false), m_tls(false),
-      m_katelty(false), m_luota(true), m_lahetetty(0)
+      m_katelty(false), m_luota(true), m_auki(false),
+      m_uudelleen(false), m_kattelyja(0), m_lahetetty(0)
 #ifdef Q_OS_SYMBIAN
     , m_istunto(0)
 #endif
@@ -123,7 +124,7 @@ static QByteArray siisti(const QString &t)
 static QByteArray otsakkeet(const char *metodi, const QString &palvelin, const QString &polku)
 {
     return QByteArray(metodi) + ' ' + siisti(polku) + " HTTP/1.1\r\nHost: " + siisti(palvelin)
-         + "\r\nUser-Agent: E7don/0.4\r\nAccept: application/json\r\nConnection: close\r\n";
+         + "\r\nUser-Agent: E7don/0.5\r\nAccept: application/json\r\nConnection: keep-alive\r\n";
 }
 
 void TlsHaku::hae(const QString &tunnus, const QString &palvelin, const QString &polku, const QString &avain)
@@ -174,17 +175,27 @@ void TlsHaku::aloita(const QString &tunnus, const QString &palvelin, const QByte
     if (m_kaynnissa)
         return;
     m_kaynnissa = true;
+    // Vain GET kayttaa vanhaa yhteytta: sen voi yrittaa turvallisesti uudelleen.
+    m_uudelleen = m_auki && luota && m_luota && palvelin == m_palvelin && pyynto.startsWith("GET ")
+                && m_socket.state() == QAbstractSocket::ConnectedState;
+    if (!m_uudelleen)
+        sulje();
+    m_auki = false;
     m_tunnus = tunnus;
     m_palvelin = palvelin;
     m_pyynto = pyynto;
     m_luota = luota;
-    m_tls = m_katelty = false;
     m_lahetetty = 0;
     m_data.clear();
+    m_runko.clear();
     m_kello.start();
     m_ajastin.start(45000);
     if (m_alustus) {
         lopeta(0, virheteksti(m_alustus));
+        return;
+    }
+    if (m_uudelleen) {
+        QTimer::singleShot(0, this, SLOT(jatka()));
         return;
     }
 #ifdef Q_OS_SYMBIAN
@@ -201,6 +212,26 @@ void TlsHaku::aloita(const QString &tunnus, const QString &palvelin, const QByte
 #endif
     // Vasta seuraavalla kierroksella: kutsuja voi olla viela edellisen haun signaalissa.
     QTimer::singleShot(0, this, SLOT(istuntoAuki()));
+}
+
+void TlsHaku::sulje()
+{
+    m_auki = m_tls = m_katelty = false;
+    m_socket.abort();
+    mbedtls_ssl_free(&m_ssl);
+    mbedtls_ssl_init(&m_ssl);
+}
+
+// Palvelin on voinut sulkea vanhan yhteyden: avataan kerran uusi, jos vastausta ei ehtinyt tulla.
+bool TlsHaku::yritaUudelleen()
+{
+    if (!m_uudelleen || !m_data.isEmpty())
+        return false;
+    m_uudelleen = false;
+    sulje();
+    m_lahetetty = 0;
+    QTimer::singleShot(0, this, SLOT(istuntoAuki()));
+    return true;
 }
 
 void TlsHaku::istuntoAuki()
@@ -275,6 +306,7 @@ void TlsHaku::jatka()
             return;
         }
         m_katelty = true;
+        ++m_kattelyja;
     }
     while (m_lahetetty < m_pyynto.size()) {
         const int r = mbedtls_ssl_write(&m_ssl,
@@ -283,7 +315,8 @@ void TlsHaku::jatka()
         if (r == MBEDTLS_ERR_SSL_WANT_READ || r == MBEDTLS_ERR_SSL_WANT_WRITE)
             return;
         if (r < 0) {
-            lopeta(0, virheteksti(r));
+            if (!yritaUudelleen())
+                lopeta(0, virheteksti(r));
             return;
         }
         m_lahetetty += r;
@@ -294,6 +327,8 @@ void TlsHaku::jatka()
         if (r == MBEDTLS_ERR_SSL_WANT_READ || r == MBEDTLS_ERR_SSL_WANT_WRITE)
             break;
         const bool suljettu = r == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY;
+        if (r <= 0 && yritaUudelleen())
+            return;
         if (r <= 0 && !suljettu) {
             lopeta(0, r ? virheteksti(r) : QString::fromLatin1("Yhteys katkesi"));
             return;
@@ -308,8 +343,9 @@ void TlsHaku::jatka()
             int http = 0;
             QByteArray runko;
             QString virhe;
-            if (pura(suljettu, &http, &runko, &virhe)) {
-                lopeta(http, virhe, QString(), runko);
+            bool pysyy = false;
+            if (pura(suljettu, &http, &runko, &virhe, &pysyy)) {
+                lopeta(http, virhe, QString(), runko, pysyy && !suljettu);
                 return;
             }
         }
@@ -317,7 +353,7 @@ void TlsHaku::jatka()
 }
 
 // Palauttaa true, kun vastaus on kokonaan perilla tai virheellinen.
-bool TlsHaku::pura(bool suljettu, int *http, QByteArray *runko, QString *virhe) const
+bool TlsHaku::pura(bool suljettu, int *http, QByteArray *runko, QString *virhe, bool *pysyy) const
 {
     const QString vajaa = QString::fromLatin1("Vastaus jai kesken");
     const int loppu = m_data.indexOf("\r\n\r\n");
@@ -334,6 +370,7 @@ bool TlsHaku::pura(bool suljettu, int *http, QByteArray *runko, QString *virhe) 
     }
     int pituus = -1;
     bool palat = false;
+    bool jaaAuki = rivit.at(0).startsWith("HTTP/1.1");
     for (int i = 1; i < rivit.size(); ++i) {
         const int k = rivit.at(i).indexOf(':');
         const QByteArray nimi = rivit.at(i).left(k).trimmed().toLower();
@@ -342,6 +379,8 @@ bool TlsHaku::pura(bool suljettu, int *http, QByteArray *runko, QString *virhe) 
             pituus = arvo.toInt();
         else if (nimi == "transfer-encoding" && arvo.contains("chunked"))
             palat = true;
+        else if (nimi == "connection" && arvo.contains("close"))
+            jaaAuki = false;
     }
     int p = loppu + 4;
     if (palat) {
@@ -357,6 +396,9 @@ bool TlsHaku::pura(bool suljettu, int *http, QByteArray *runko, QString *virhe) 
                 return true;
             }
             if (n == 0) {
+                if (m_data.size() < r + 4 && !suljettu)
+                    break;
+                *pysyy = jaaAuki && m_data.size() == r + 4 && m_data.endsWith("\r\n\r\n");
                 *http = koodi;
                 *runko = koottu;
                 return true;
@@ -369,6 +411,7 @@ bool TlsHaku::pura(bool suljettu, int *http, QByteArray *runko, QString *virhe) 
     } else if (pituus >= 0 ? m_data.size() - p >= pituus : suljettu) {
         *http = koodi;
         *runko = pituus >= 0 ? m_data.mid(p, pituus) : m_data.mid(p);
+        *pysyy = jaaAuki && pituus >= 0 && m_data.size() == p + pituus;
         return true;
     }
     *virhe = vajaa;
@@ -378,7 +421,7 @@ bool TlsHaku::pura(bool suljettu, int *http, QByteArray *runko, QString *virhe) 
 void TlsHaku::socketVirhe()
 {
     // Palvelimen sulkeminen kasitellaan jatka()-funktiossa.
-    if (m_kaynnissa && m_socket.error() != QAbstractSocket::RemoteHostClosedError)
+    if (m_kaynnissa && m_socket.error() != QAbstractSocket::RemoteHostClosedError && !yritaUudelleen())
         lopeta(0, QString::fromLatin1("Yhteys: ") + m_socket.errorString());
 }
 
@@ -388,16 +431,19 @@ void TlsHaku::aikakatkaisu()
         lopeta(0, QString::fromLatin1("Aikakatkaisu (45 s)"));
 }
 
-void TlsHaku::lopeta(int http, const QString &virhe, const QString &varmenneVirhe, const QByteArray &runko)
+void TlsHaku::lopeta(int http, const QString &virhe, const QString &varmenneVirhe, const QByteArray &runko, bool pysyy)
 {
     if (!m_kaynnissa)
         return;
     const QString salaus = m_katelty
         ? QString::fromLatin1(mbedtls_ssl_get_ciphersuite(&m_ssl)) : QString();
-    m_kaynnissa = m_tls = false;
+    m_kaynnissa = false;
     m_ajastin.stop();
-    m_socket.abort();
-    mbedtls_ssl_free(&m_ssl);
-    mbedtls_ssl_init(&m_ssl);
+    if (pysyy)
+        m_auki = true;
+    else
+        sulje();
+    m_data.clear();
+    m_runko = runko;
     emit valmis(m_tunnus, http, virhe, varmenneVirhe, salaus, m_kello.elapsed(), QString::fromUtf8(runko));
 }

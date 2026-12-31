@@ -5,6 +5,7 @@
 #include <QUrl>
 #include "apu.h"
 #include "kuuntelija.h"
+#include "kuvahaku.h"
 #include "tlshaku.h"
 
 int main(int argc, char *argv[])
@@ -12,7 +13,9 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     Apu apu(Apu::oletustiedosto());
     TlsHaku tls;
+    Kuvahaku kuvahaku(Kuvahaku::oletuskansio());
     QDeclarativeView nakyma;
+    nakyma.rootContext()->setContextProperty(QString::fromLatin1("kuvahaku"), &kuvahaku);
     Kuuntelija kuuntelija;
     kuuntelija.asetaIkkuna(&nakyma);
     nakyma.rootContext()->setContextProperty(QString::fromLatin1("kuuntelija"), &kuuntelija);

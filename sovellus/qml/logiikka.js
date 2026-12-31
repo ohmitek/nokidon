@@ -76,7 +76,7 @@ function kirjauduUlos() {
 }
 
 function nollaa(t) {
-    apu.unohdaKaikki(); julkaisut.clear(); ketju.clear(); tililuettelo.clear(); polku = []; tyossa = false; sivu = "alku"; ilmoitus = t;
+    apu.unohdaKaikki(); kuvahaku.tyhjenna(); julkaisut.clear(); ketju.clear(); tililuettelo.clear(); polku = []; tyossa = false; sivu = "alku"; ilmoitus = t;
 }
 
 function aika(iso) {
@@ -92,9 +92,14 @@ function aika(iso) {
 function nimi(tili) { return tili.display_name || tili.username; }
 
 function rivi(s) {
-    var j = s.reblog || s, liite = [], maininnat = [], i;
+    var j = s.reblog || s, liite = [], kuvat = [], maininnat = [], i;
     for (i = 0; i < j.media_attachments.length; ++i) {
-        var m = j.media_attachments[i];
+        var m = j.media_attachments[i], pieni = m.meta && m.meta.small ? m.meta.small : {};
+        if (m.preview_url && (m.type == "image" || m.type == "gifv" || m.type == "video")) {
+            kuvat.push({ osoite: m.preview_url, teksti: apu.siivoa(m.description || ""),
+                         suhde: pieni.width && pieni.height ? pieni.width / pieni.height : 1.6, video: m.type != "image" });
+            continue;
+        }
         liite.push((m.type == "image" ? "[Kuva" : m.type == "audio" ? "[Ääni" : "[Video")
                    + (m.description ? ": " + m.description : "") + "]");
     }
@@ -102,8 +107,9 @@ function rivi(s) {
     for (i = 0; i < j.mentions.length; ++i) maininnat.push(j.mentions[i].acct);
     return { rivi: s.id, tunnus: j.id, tehostaja: s.reblog ? apu.siivoa(nimi(s.account)) + " tehosti" : "",
              nimi: apu.siivoa(nimi(j.account)), tili: "@" + j.account.acct, aika: aika(j.created_at),
-             varoitus: apu.siivoa(j.spoiler_text) || (j.sensitive && liite.length ? "Arkaluonteista sisältöä" : ""),
+             varoitus: apu.siivoa(j.spoiler_text) || (j.sensitive && (liite.length || kuvat.length) ? "Arkaluonteista sisältöä" : ""),
              sisalto: apu.teksti(j.content), liitteet: apu.siivoa(liite.join("\n")), auki: false,
+             kuvalista: kuvat.length ? JSON.stringify(kuvat) : "", naama: j.account.avatar_static || "",
              osoite: j.url && /^https:/.test(j.url) ? j.url : "", nakyvyys: j.visibility,
              maininnat: maininnat.join(" "), otsikko: j.spoiler_text || "",
              vastauksia: j.replies_count, tehostuksia: j.reblogs_count, tykkayksia: j.favourites_count,
@@ -136,7 +142,8 @@ function toimi(tunnus, teko) {
 function takaisin() {
     if (tyossa) { if (sivu == "kirjoita") return; tls.peru(); tyossa = false; }
     ilmoitus = "";
-    if (sivu == "tilit") sivu = "ketju";
+    if (sivu == "kuva") sivu = kuvasivu.paluu;
+    else if (sivu == "tilit") sivu = "ketju";
     else if (sivu == "kirjoita") sivu = vastattava ? "ketju" : "koti";
     else {
         polku.pop();

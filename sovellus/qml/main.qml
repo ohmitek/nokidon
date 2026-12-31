@@ -24,10 +24,15 @@ Rectangle {
     function avaa(tunnus) { L.avaa(tunnus); }
     function tilit(tunnus, luettelo) { L.tilit(tunnus, luettelo); }
     function toimi(tunnus, teko) { L.toimi(tunnus, teko); }
+    function naytaKuva(osoite, teksti) {
+        if (tyossa) return;
+        kuvasivu.paluu = sivu; isokuva.osoite = osoite; kuvateksti.raaka = teksti; sivu = "kuva";
+    }
     function vastaa(i) { L.kirjoita(ketju.get(i)); }
 
     Keys.onPressed: {
         var l = sivu == "koti" ? aikajana : sivu == "ketju" ? keskustelu : sivu == "tilit" ? tilinakyma : null;
+        if (sivu == "kuva" && event.key == Qt.Key_Backspace) { L.takaisin(); event.accepted = true; }
         if (!l) return;
         if (event.key == Qt.Key_Down || event.key == Qt.Key_Space) vierita(l, 200);
         else if (event.key == Qt.Key_Up) vierita(l, -200);
@@ -46,7 +51,7 @@ Rectangle {
         Row {
             anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
             spacing: 6
-            Nappi { teksti: "Takaisin"; visible: sivu == "ketju" || sivu == "tilit" || sivu == "kirjoita"; kaytossa: !(tyossa && sivu == "kirjoita"); onPainettu: L.takaisin() }
+            Nappi { teksti: "Takaisin"; visible: sivu == "ketju" || sivu == "tilit" || sivu == "kirjoita" || sivu == "kuva"; kaytossa: !(tyossa && sivu == "kirjoita"); onPainettu: L.takaisin() }
             Nappi { teksti: "Kirjoita"; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.kirjoita(null) }
             Nappi { teksti: "Päivitä"; korostettu: true; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: L.haeKoti("") }
             Nappi { teksti: "Kirjaudu ulos"; visible: sivu == "koti"; kaytossa: !tyossa; onPainettu: vahvistus.visible = true }
@@ -122,6 +127,25 @@ Rectangle {
         delegate: Item {
             width: tilinakyma.width; height: 40
             Teksti { x: 14; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 28; clip: true; raaka: nimi + "  " + tili; color: "#a9aaff"; font.pixelSize: 18 }
+        }
+    }
+
+    Item {
+        id: kuvasivu
+        property string paluu: "koti"
+        visible: sivu == "kuva"
+        anchors { top: tila.bottom; bottom: parent.bottom; left: parent.left; right: parent.right }
+        Kuva { id: isokuva; tayta: false; color: "black"; nayta: kuvasivu.visible; anchors { top: parent.top; left: parent.left; right: parent.right; bottom: kuvatekstitausta.top } }
+        Rectangle {
+            id: kuvatekstitausta
+            anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
+            height: kuvateksti.raaka ? Math.min(90, kuvateksti.height + 12) : 0
+            color: "#23232f"; clip: true
+            Flickable {
+                anchors { fill: parent; margins: 6 }
+                contentHeight: kuvateksti.height
+                Teksti { id: kuvateksti; width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 16 }
+            }
         }
     }
 

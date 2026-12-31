@@ -29,6 +29,8 @@ public:
                             const QString &kertatunnus = QString());
     Q_INVOKABLE void peru(); // hylkaa kesken olevan haun ilman signaalia
     Q_INVOKABLE QString satunnainen();
+    QByteArray viimeRunko() const { return m_runko; } // kuvia varten, voimassa valmis-signaalin ajan
+    int kattelyja() const { return m_kattelyja; }
     // Hakee ilman palvelimen oikeaa juurivarmennetta: yhteyden PITAA epaonnistua varmenteeseen.
     Q_INVOKABLE void tarkistaVarmennus(const QString &tunnus, const QString &palvelin);
 signals:
@@ -47,9 +49,11 @@ private:
     static int vastaanota(void *o, unsigned char *d, size_t n);
     void aloita(const QString &tunnus, const QString &palvelin, const QByteArray &pyynto, bool luota);
     void avaa();
-    bool pura(bool suljettu, int *http, QByteArray *runko, QString *virhe) const;
+    void sulje();
+    bool yritaUudelleen();
+    bool pura(bool suljettu, int *http, QByteArray *runko, QString *virhe, bool *pysyy) const;
     void lopeta(int http, const QString &virhe, const QString &varmenneVirhe = QString(),
-                const QByteArray &runko = QByteArray());
+                const QByteArray &runko = QByteArray(), bool pysyy = false);
     static QString virheteksti(int r);
 
     mbedtls_entropy_context m_entropia;
@@ -64,7 +68,10 @@ private:
     QTimer m_ajastin;
     QTime m_kello;
     QString m_tunnus, m_palvelin;
-    QByteArray m_pyynto, m_data;
+    QByteArray m_pyynto, m_data, m_runko;
+    bool m_auki;          // edellisen haun yhteys on yha kaytettavissa
+    bool m_uudelleen;     // tama haku kayttaa vanhaa yhteytta
+    int m_kattelyja;
     int m_lahetetty;
 #ifdef Q_OS_SYMBIAN
     QNetworkSession *m_istunto;
